@@ -1,0 +1,161 @@
+# Sources d'argent du journal (historique, « Mes gains », /shmoney bilan).
+#
+# sources : une entrée par source, avec le nom montré aux joueurs et l'icône (matière Minecraft). detail-menu: true
+#   ajoute à la ligne le titre du menu où le joueur a payé (achats faits dans un menu).
+# regles : quel plugin donne quelle source. Le plugin pris est le premier rencontré en remontant l'appel qui a changé le
+#   solde (EssentialsX, Vault, SHMoney et journal.plugins-ignores sont sautés). Un plugin sans règle va dans
+#   cas.plugin-sans-regle avec son nom en détail ; /shmoney statut liste ceux qu'on a croisés.
+# regles-par-classe : sépare deux usages d'un même plugin d'après le début du nom d'une de ses classes présentes dans
+#   l'appel ; passe avant la règle du plugin seul.
+# cas : les mouvements sans plugin. commande-eco = /eco tapé par le staff ou la console ; envoi = /pay ;
+#   sans-plugin = EssentialsX lui-même (kits payants, commandes payantes), la commande tapée en détail.
+
+sources:
+  boutique:
+    nom: "Boutique"
+    icone: EMERALD
+  baton:
+    nom: "Bâton de vente"
+    icone: BLAZE_ROD
+  coffres:
+    nom: "Coffres améliorés"
+    icone: CHEST
+  hdv:
+    nom: "Hôtel des ventes"
+    icone: BELL
+  shops:
+    nom: "Shops de joueurs"
+    icone: OAK_SIGN
+  envoi:
+    nom: "Envoi d'argent"
+    icone: PAPER
+  echange:
+    nom: "Échange"
+    icone: LEAD
+  banque:
+    nom: "Banque de l'île"
+    icone: ENDER_CHEST
+  ile:
+    nom: "Île"
+    icone: GRASS_BLOCK
+    detail-menu: true
+  mobs:
+    nom: "Mobs"
+    icone: ZOMBIE_HEAD
+  afk:
+    nom: "Zone AFK"
+    icone: CLOCK
+  pieces:
+    nom: "Pièces"
+    icone: GOLD_NUGGET
+  quetes:
+    nom: "Quêtes"
+    icone: WRITABLE_BOOK
+  box:
+    nom: "Box"
+    icone: TRIPWIRE_HOOK
+  evenements:
+    nom: "Événements"
+    icone: FIREWORK_ROCKET
+  recompenses:
+    nom: "Récompenses"
+    icone: SUNFLOWER
+  luckyblocks:
+    nom: "Lucky blocks"
+    icone: SPONGE
+  site:
+    nom: "Boutique du site"
+    icone: DIAMOND
+  generateurs:
+    nom: "Générateurs"
+    icone: FURNACE
+    detail-menu: true
+  druses:
+    nom: "Druses"
+    icone: AMETHYST_CLUSTER
+    detail-menu: true
+  spawners:
+    nom: "Spawners"
+    icone: SPAWNER
+  bar:
+    nom: "Bar"
+    icone: POTION
+  cheques:
+    nom: "Chèques"
+    icone: MAP
+  bons:
+    nom: "Bons"
+    icone: NAME_TAG
+  decorations:
+    nom: "Décorations"
+    icone: ARMOR_STAND
+  menus:
+    nom: "Achats"
+    icone: BOOK
+    detail-menu: true
+  serveur:
+    nom: "Serveur"
+    icone: COMPASS
+  staff:
+    nom: "Staff"
+    icone: COMMAND_BLOCK
+  autre:
+    nom: "Autre"
+    icone: KNOWLEDGE_BOOK
+
+regles:
+  ShopGUIPlus: boutique
+  SHSellMenu: boutique
+  SHSell: boutique
+  WildTools: baton
+  SHCoffres: coffres
+  SHAuctions: hdv
+  ChestShop: shops
+  TradeSystem: echange
+  SuperiorSkyblock2: ile
+  MoneyFromMobs: mobs
+  SHAFKTime: afk
+  SHPieces: pieces
+  QuestCreator: quetes
+  SHGuide: quetes
+  SHDialogs: quetes
+  SHCrates: box
+  SHFastTournament: evenements
+  SHChatGames: evenements
+  EasyAdminEvents: evenements
+  SHMiniKOTH: evenements
+  AxKoth: evenements
+  SHCargaison: evenements
+  SHCookieClicker: evenements
+  SHEnigmes: evenements
+  SHChristmasPresents: evenements
+  SHVotesReward: recompenses
+  SHHypeVotes: recompenses
+  SHWelcome: recompenses
+  SHRandomCommand: recompenses
+  SHGiveaway: recompenses
+  ntdLuckyBlock: luckyblocks
+  AzLink: site
+  EliteGenerator: generateurs
+  SHDruses: druses
+  WildStacker: spawners
+  SHGambleBar: bar
+  SHWithdraw: cheques
+  CrazyVouchers: bons
+  SHDisplayEnhanced: decorations
+  DeluxeMenus: menus
+
+regles-par-classe:
+  - plugin: SuperiorSkyblock2
+    classe: com.bgsoftware.superiorskyblock.island.bank
+    source: banque
+  - plugin: SuperiorSkyblock2
+    classe: com.bgsoftware.superiorskyblock.module.bank
+    source: banque
+
+cas:
+  plugin-sans-regle: autre
+  sans-plugin: serveur
+  commande-eco: staff
+  envoi: envoi
+  vente-essentials: boutique

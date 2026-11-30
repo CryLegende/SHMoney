@@ -1,0 +1,99 @@
+# ======================================================================== #
+# SHMoney
+#
+# Plugin : le menu de l'argent du joueur (/money) et le journal de l'argent. Chaque changement de solde (vente, achat,
+# /pay, récompense, mobs, zone AFK...) est noté avec sa source, d'après le plugin qui l'a causé (sources.yml). Le joueur
+# voit dans le menu son historique et ce qu'il a gagné par source ; le staff a le journal de n'importe quel joueur et le
+# bilan du serveur. /pay accepte aussi « 50k », « 1,5M » et « 50.000.000 » et demande une confirmation au-dessus d'un
+# montant. Le virement reste celui d'EssentialsX (ses règles, ses messages).
+#
+# Commandes :
+#   /money                      Ouvre le menu (alias : /bal).
+#   /money <joueur>             L'argent d'un joueur, dans le chat.
+#   /pay <joueur> <montant>     Commande d'EssentialsX ; le montant peut s'écrire 50k, 1,5M, 2md ou 50.000.000.
+#   /shmoney journal <joueur> [lignes]   Les derniers mouvements d'un joueur et ses totaux sur 30 jours.
+#   /shmoney bilan [jours]      L'argent entré et sorti de tout le serveur, par source (7 jours par défaut).
+#   /shmoney statut             Mouvements reçus, coût moyen d'un mouvement, plugins sans règle, état de la base.
+#   /shmoney reload             Recharge config.yml, messages.yml, menus.yml et sources.yml.
+#
+# Permissions :
+#   shmoney.use                 Le menu de /money (par défaut : tous).
+#   shmoney.autres              /money <joueur> (par défaut : tous).
+#   shmoney.admin               Toutes les sous-commandes de /shmoney (op par défaut).
+#   shmoney.admin.reload, shmoney.admin.journal, shmoney.admin.bilan, shmoney.admin.statut   Une par sous-commande.
+#
+# Fichiers :
+#   menus.yml     Les pages du menu (cases, icônes, textes, actions au clic).
+#   sources.yml   Les sources d'argent (nom, icône) et quel plugin donne quelle source.
+#   messages.yml  Les messages du chat et des dialogues.
+#
+# Un reload valide les quatre fichiers avant de les appliquer : si l'un est invalide, rien ne change et le message donne
+# le fichier et l'erreur. Demandent un redémarrage : base-de-donnees et journal.ecriture-secondes.
+# ======================================================================== #
+
+base-de-donnees:
+  hote: localhost
+  port: 3306
+  base: Opale
+  utilisateur: Serveur
+  mot-de-passe: ''
+  # Début du nom des tables (lettres, chiffres et _).
+  prefixe: shmoney_
+  connexions: 2
+
+journal:
+  # Fuseau des jours (« aujourd'hui », totaux par jour).
+  fuseau: Europe/Paris
+  # Mouvements d'une même source réunis en une ligne s'ils se suivent à moins de N secondes.
+  fusion-secondes: 60
+  # Une ligne réunie ne couvre pas plus de N minutes.
+  ligne-max-minutes: 10
+  # Écriture en base toutes les N secondes.
+  ecriture-secondes: 10
+  # Détail des mouvements gardé N jours ; totaux par jour et par source gardés N jours.
+  jours-detail: 30
+  jours-totaux: 365
+  # Plugins qui ne sont jamais la source d'un mouvement : on remonte l'appel jusqu'au plugin qui les a appelés.
+  # EssentialsX, Vault et SHMoney le sont toujours.
+  plugins-ignores: []
+
+envoi:
+  # /pay au-dessus de ce montant demande une confirmation (clic dans le chat, ou la même commande avec le mot de
+  # confirmation à la fin). 0 = jamais.
+  confirmation-au-dessus: 1000000
+  # Durée pendant laquelle le bouton Confirmer marche, en secondes.
+  confirmation-secondes: 60
+  mot-confirmer: confirmer
+  # Montant le plus haut qu'on peut écrire.
+  maximum: 100000000000
+  # Commandes d'envoi d'argent dont le montant est lu (alias d'EssentialsX compris).
+  commandes:
+    - pay
+    - epay
+
+dialogues:
+  # Envoyer de l'argent depuis le menu par un dialogue (clients 1.21.6 et plus). Sinon, la commande à taper dans le chat.
+  actif: true
+  min-protocol: 771
+  aveugler-pendant-dialogues: true
+
+menu:
+  # Palier du joueur (1 à 5) : choisit les conseils de la page « Gagner de l'argent ».
+  palier: '%shcalc_palier_joueur%'
+  # Le joueur a-t-il une île (« Yes ») et combien a sa banque : {banque} et [si:ile] dans menus.yml.
+  ile: '%superior_island_exists%'
+  banque: '%superior_island_bank_raw%'
+
+sons:
+  clic:
+    son: item.book.page_turn
+    volume: 0.8
+    hauteur: 1.0
+  ok:
+    son: entity.experience_orb.pickup
+    volume: 0.7
+    hauteur: 1.2
+  erreur:
+    son: block.note_block.bass
+    volume: 0.8
+    hauteur: 0.7

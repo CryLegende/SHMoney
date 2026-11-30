@@ -1,0 +1,89 @@
+# Messages de SHMoney. Codes & et &#rrggbb ; [/commande] devient la commande cliquable ; un message vide n'est pas envoyé.
+
+commande:
+  usage-console: "&7&l« &6&lSH &8&l» &7Depuis la console, tape &e/{commande} <joueur>&7."
+  permission: "&7&l« &c&lSH &8&l» &7Tu n'as pas la permission."
+
+solde:
+  autre: "&7&l« &a&lSH &8&l» &e{joueur} &7a &a{montant} SHCoins&7."
+  inconnu: "&7&l« &c&lSH &8&l» &7Aucun joueur nommé &e{joueur}&7."
+
+envoi:
+  # Au-dessus de envoi.confirmation-au-dessus. {commande} = la commande avec le mot de confirmation.
+  confirmer: "&7&l« &6&lSH &8&l» &7Envoyer &a{montant} SHCoins &7à &e{joueur} &7? Clique sur Confirmer ou tape &e{commande}&7."
+  bouton-confirmer: "&a&l[Confirmer]"
+  # Client sans dialogue (version trop ancienne) : un clic propose /pay dans la barre de chat.
+  sans-dialogue: "&7&l« &a&lSH &8&l» &7Tape &e/pay <joueur> <montant> &7(50000, 50k ou 1,5M). &8(Cliquez pour l'écrire)"
+  dialogue:
+    lignes:
+      - "&7&l« &a&lSkyHand &8&l»"
+      - "&fEnvoyer de l'argent"
+      - "&7Le montant peut s'écrire 50000, 50k ou 1,5M."
+    champ-joueur: "Pseudo du joueur"
+    champ-montant: "Montant en SHCoins"
+    valider: "&aEnvoyer"
+    annuler: "&cAnnuler"
+  erreur-joueur: "&cÉcris le pseudo du joueur."
+  erreur-inconnu: "&cAucun joueur nommé {joueur}."
+  erreur-soi-meme: "&cTu ne peux pas t'envoyer de l'argent."
+  erreur-montant: "&cCe montant ne se lit pas. Écris par exemple 50000, 50k ou 1,5M."
+  erreur-fonds: "&cTu n'as pas assez d'argent."
+  confirmation:
+    lignes:
+      - "&7&l« &6&lSkyHand &8&l»"
+      - "&fEnvoyer &a{montant} SHCoins &fà &e{joueur} &f?"
+    valider: "&aConfirmer"
+    annuler: "&cAnnuler"
+
+cheque:
+  # Commande de SHWithdraw lancée par le joueur, et mot qui demande tout son argent.
+  commande: cheque
+  mot-tout: tout
+  sans-dialogue: "&7&l« &a&lSH &8&l» &7Tape &e/cheque <montant> &7(ou /cheque all). &8(Cliquez pour l'écrire)"
+  dialogue:
+    lignes:
+      - "&7&l« &a&lSkyHand &8&l»"
+      - "&fFaire un chèque"
+      - "&7Le chèque est un objet à donner ou à vendre (5 % de frais). Écris « tout » pour tout ton argent."
+    champ-montant: "Montant en SHCoins"
+    valider: "&aFaire le chèque"
+    annuler: "&cAnnuler"
+  erreur-montant: "&cCe montant ne se lit pas. Écris par exemple 50000, 50k ou 1,5M."
+
+dialogue:
+  expire: "&7&l« &c&lSH &8&l» &7Cette fenêtre a expiré, rouvre-la depuis /money."
+
+recolte:
+  ok: "&7&l« &a&lSH &8&l» &7Coffres récoltés &8• &a+{montant} SHCoins &7(/money)"
+  vide: "&7&l« &6&lSH &8&l» &7Aucun argent en attente dans tes coffres."
+
+historique:
+  recu-de: "Reçu de {joueur}"
+  envoye-a: "Envoyé à {joueur}"
+
+menu:
+  # {dernier-1} à {dernier-3} dans menus.yml.
+  dernier-entree: "&a+{montant} &7{source}, {quand}"
+  dernier-sortie: "&c-{montant} &7{source}, {quand}"
+
+temps:
+  instant: "à l'instant"
+  minutes: "il y a {n} min"
+  heures: "il y a {n} h"
+  hier: "hier à {heure}"
+  date: "le {date} à {heure}"
+
+admin:
+  usage: "&7&l« &6&lSH &8&l» &7Usage &e/shmoney <{sous}>"
+  usage-journal: "&7&l« &6&lSH &8&l» &7Usage &e/shmoney journal <joueur> [lignes]"
+  erreur-base: "&7&l« &c&lSH &8&l» &7Base de données injoignable, réessaie dans un instant."
+  journal-titre: "&7&l« &e&lSH &8&l» &7Journal de &e{joueur} &8({nombre} lignes, la plus récente en bas)"
+  journal-entree: "&8{quand} &a+{montant} &7{source}{detail}{nombre} &8→ {solde}"
+  journal-sortie: "&8{quand} &c-{montant} &7{source}{detail}{nombre} &8→ {solde}"
+  journal-total: "&7  {source} &8sur 30 jours &a+{entrees} &c-{sorties}"
+  bilan-titre: "&7&l« &e&lSH &8&l» &7Argent du serveur sur &e{jours} jours&7, par source"
+  bilan-ligne: "&7  {source} &a+{entrees} &c-{sorties} &8= &f{net} &8({nombre} mouvements)"
+  bilan-total: "&7  Total &a+{entrees} &c-{sorties} &8= &f{net}"
+  statut: "&7&l« &e&lSH &8&l» &7{mouvements} mouvements notés depuis le démarrage, &e{cout} µs &7chacun en moyenne ({recents} depuis le statut précédent, &e{cout-recents} µs&7). EssentialsX branché {essentials}, coffres {coffres}. File {attente}, dernière écriture il y a {ecriture} s, erreur {erreur}. Plugins sans règle {sans-regle}."
+  reload-ok: "&7&l« &a&lSH &8&l» &7Fichiers rechargés."
+  reload-erreur: "&7&l« &c&lSH &8&l» &7Rien n'a changé, &e{fichier} &7est invalide. &8{erreur}"

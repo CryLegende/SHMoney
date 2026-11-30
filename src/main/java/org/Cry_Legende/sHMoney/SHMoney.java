@@ -1,0 +1,292 @@
+package org.Cry_Legende.sHMoney;
+
+import net.milkbowl.vault.economy.Economy;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.server.PluginDisableEvent;
+import org.bukkit.event.server.PluginEnableEvent;
+import org.bukkit.permissions.Permission;
+import org.bukkit.plugin.PluginManager;
+import org.bukkit.plugin.RegisteredServiceProvider;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.logging.Level;
+
+public final class SHMoney extends JavaPlugin implements Listener {
+
+    private static final List<String> FICHIERS = List.of("config.yml", "messages.yml", "menus.yml", "sources.yml");
+
+    private volatile Reglages reglages;
+    private volatile Textes textes;
+    private volatile Sources sources;
+    private Base base;
+    private Journal journal;
+    private final Attribution attribution = new Attribution();
+    private Menus menus;
+    private Envoi envoi;
+    private Dialogues dialogues;
+    private DialogBlindness aveuglement;
+    private Economy economie;
+    private volatile boolean papi;
+    private volatile boolean coffres;
+    private boolean essentials;
+
+    @Override
+    public void onEnable() {
+        declarerPermissions();
+        for (String f : FICHIERS) {
+            if (!new File(getDataFolder(), f).exists()) {
+                saveResource(f, false);
+            }
+        }
+        YamlConfiguration config;
+        YamlConfiguration menusYaml;
+        try {
+            config = lire("config.yml");
+            reglages = Reglages.lire(config);
+            textes = new Textes(lireAvecDefauts("messages.yml"));
+            menusYaml = lire("menus.yml");
+            sources = Sources.lire(lire("sources.yml"));
+            sources.verifierIcones();
+        } catch (RuntimeException e) {
+            getLogger().severe("Configuration invalide, plugin désactivé. " + e.getMessage());
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        RegisteredServiceProvider<Economy> rsp = getServer().getServicesManager().getRegistration(Economy.class);
+        economie = rsp == null ? null : rsp.getProvider();
+        if (economie == null) {
+            getLogger().severe("Aucune économie Vault : plugin désactivé.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        try {
+            base = new Base(Objects.requireNonNull(config.getConfigurationSection("base-de-donnees"), "section base-de-donnees absente"));
+            base.creerTables();
+        } catch (SQLException | RuntimeException e) {
+            getLogger().log(Level.SEVERE, "Base de données injoignable, plugin désactivé.", e);
+            if (base != null) {
+                base.fermer();
+                base = null;
+            }
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        attribution.ignorer(reglages.pluginsIgnores);
+        journal = new Journal(this, base);
+        journal.demarrer();
+
+        PluginManager pm = getServer().getPluginManager();
+        essentials = LienEssentials.brancher(this);
+        liens();
+        aveuglement = new DialogBlindness(this, reglages.aveugler);
+        dialogues = new Dialogues(this, aveuglement);
+        envoi = new Envoi(this);
+        menus = new Menus(this, menusYaml);
+        pm.registerEvents(dialogues, this);
+        pm.registerEvents(envoi, this);
+        pm.registerEvents(menus, this);
+        pm.registerEvents(this, this);
+
+        Commandes commandes = new Commandes(this);
+        for (String nom : List.of("money", "bal", "shmoney")) {
+            PluginCommand c = Objects.requireNonNull(getCommand(nom));
+            c.setExecutor(commandes);
+            c.setTabCompleter(commandes);
+        }
+        Command money = getServer().getCommandMap().getCommand("money");
+        if (!(money instanceof PluginCommand pc) || pc.getPlugin() != this) {
+            getLogger().warning("/money est pris par un autre plugin : le menu s'ouvre seulement avec /shmoney:money.");
+        }
+        List<String> relies = new ArrayList<>();
+        if (papi) {
+            relies.add("PlaceholderAPI");
+        }
+        if (coffres) {
+            relies.add("SHCoffres");
+        }
+        getLogger().info((essentials ? "Journal branché sur EssentialsX." : "EssentialsX absent : journal coupé.")
+                + (relies.isEmpty() ? "" : " Relié à " + String.join(", ", relies) + "."));
+    }
+
+    @Override
+    public void onDisable() {
+        if (menus != null) {
+            menus.fermerTout();
+        }
+        if (journal != null) {
+            journal.arreter();
+        }
+        if (base != null) {
+            base.fermer();
+        }
+        if (dialogues != null) {
+            dialogues.vider();
+        }
+        if (aveuglement != null) {
+            aveuglement.shutdown();
+        }
+    }
+
+    /** Les plugins facultatifs, revus quand un plugin démarre ou s'arrête. */
+    private void liens() {
+        PluginManager pm = getServer().getPluginManager();
+        papi = pm.isPluginEnabled("PlaceholderAPI");
+        boolean c = false;
+        if (pm.isPluginEnabled("SHCoffres")) {
+            try {
+                c = LienCoffres.disponible();
+            } catch (LinkageError e) {
+                c = false;
+            }
+        }
+        coffres = c;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void commande(PlayerCommandPreprocessEvent e) {
+        attribution.commande(e.getPlayer().getUniqueId(), e.getMessage());
+    }
+
+    @EventHandler
+    public void depart(PlayerQuitEvent e) {
+        attribution.depart(e.getPlayer().getUniqueId());
+        menus.depart(e.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void pluginDemarre(PluginEnableEvent e) {
+        attribution.oublierChargeurs();
+        liens();
+    }
+
+    @EventHandler
+    public void pluginArrete(PluginDisableEvent e) {
+        if (e.getPlugin() != this) {
+            attribution.oublierChargeurs();
+            Bukkit.getScheduler().runTask(this, this::liens);
+        }
+    }
+
+    void recharger(CommandSender sender) {
+        String fichier = "config.yml";
+        try {
+            Reglages r = Reglages.lire(lire("config.yml"));
+            fichier = "messages.yml";
+            Textes t = new Textes(lireAvecDefauts("messages.yml"));
+            fichier = "menus.yml";
+            YamlConfiguration m = lire("menus.yml");
+            fichier = "sources.yml";
+            Sources s = Sources.lire(lire("sources.yml"));
+            s.verifierIcones();
+            reglages = r;
+            textes = t;
+            sources = s;
+            menus.recharger(m);
+            attribution.ignorer(r.pluginsIgnores);
+            aveuglement.setEnabled(r.aveugler);
+            liens();
+            textes.envoyer(sender, "admin.reload-ok");
+        } catch (RuntimeException e) {
+            String message = String.valueOf(e.getMessage());
+            int ligne = message.indexOf('\n');
+            textes.envoyer(sender, "admin.reload-erreur", "fichier", fichier, "erreur", ligne < 0 ? message : message.substring(0, ligne));
+        }
+    }
+
+    private YamlConfiguration lire(String nom) {
+        YamlConfiguration y = new YamlConfiguration();
+        try {
+            y.load(new File(getDataFolder(), nom));
+        } catch (IOException | InvalidConfigurationException e) {
+            throw new IllegalArgumentException(nom + " illisible : " + e.getMessage(), e);
+        }
+        return y;
+    }
+
+    /** Fichier du serveur avec celui du jar en valeurs par défaut (clé absente = texte du jar). */
+    private YamlConfiguration lireAvecDefauts(String nom) {
+        YamlConfiguration y = lire(nom);
+        try (InputStreamReader r = new InputStreamReader(Objects.requireNonNull(getResource(nom)), StandardCharsets.UTF_8)) {
+            y.setDefaults(YamlConfiguration.loadConfiguration(r));
+        } catch (IOException e) {
+            throw new IllegalArgumentException(nom + " du jar illisible : " + e.getMessage(), e);
+        }
+        return y;
+    }
+
+    /** Un premier chargement à chaud ne déclare pas les permissions de plugin.yml : elles le sont ici. */
+    private void declarerPermissions() {
+        PluginManager pm = getServer().getPluginManager();
+        for (Permission p : getPluginMeta().getPermissions()) {
+            if (pm.getPermission(p.getName()) == null) {
+                pm.addPermission(p);
+            }
+        }
+    }
+
+    Reglages reglages() {
+        return reglages;
+    }
+
+    Textes textes() {
+        return textes;
+    }
+
+    Sources sources() {
+        return sources;
+    }
+
+    Journal journal() {
+        return journal;
+    }
+
+    Attribution attribution() {
+        return attribution;
+    }
+
+    Menus menus() {
+        return menus;
+    }
+
+    Envoi envoi() {
+        return envoi;
+    }
+
+    Dialogues dialogues() {
+        return dialogues;
+    }
+
+    Economy economie() {
+        return economie;
+    }
+
+    boolean papi() {
+        return papi;
+    }
+
+    boolean coffresDisponibles() {
+        return coffres;
+    }
+
+    boolean essentialsBranche() {
+        return essentials;
+    }
+}

@@ -1,0 +1,110 @@
+package org.Cry_Legende.sHMoney;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextReplacementConfig;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.YamlConfiguration;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * Textes de messages.yml. Le fichier du jar sert de valeurs par défaut : une clé absente du fichier du serveur garde le
+ * texte du jar, une valeur vide posée exprès reste muette. Codes &amp; et &amp;#rrggbb, [/commande] cliquable.
+ */
+final class Textes {
+
+    static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
+            .character('&').hexCharacter('#').hexColors().build();
+    private static final Pattern COMMANDE = Pattern.compile("\\[(/[^\\[\\]]+)]");
+    private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM");
+
+    private final YamlConfiguration fichier;
+
+    Textes(YamlConfiguration fichier) {
+        this.fichier = fichier;
+    }
+
+    /** Le texte de « cle » avec ses remplacements {nom}, vide si absent. */
+    String texte(String cle, String... remplacements) {
+        String texte = fichier.getString(cle);
+        return texte == null ? "" : remplacer(texte, remplacements);
+    }
+
+    /** Les lignes de « cle » (liste, ou un seul texte), sans remplacement. */
+    List<String> lignes(String cle) {
+        if (fichier.isList(cle)) {
+            return fichier.getStringList(cle);
+        }
+        String t = fichier.getString(cle);
+        return t == null ? List.of() : List.of(t);
+    }
+
+    static String remplacer(String texte, String... remplacements) {
+        String t = texte;
+        for (int i = 0; i + 1 < remplacements.length; i += 2) {
+            t = t.replace("{" + remplacements[i] + "}", remplacements[i + 1]);
+        }
+        return t;
+    }
+
+    /** Envoie « cle » dans le chat ; un message vide n'est pas envoyé. */
+    void envoyer(CommandSender a, String cle, String... remplacements) {
+        String texte = texte(cle, remplacements);
+        if (!texte.isEmpty()) {
+            a.sendMessage(chat(texte));
+        }
+    }
+
+    /** Un message de chat : couleurs, et chaque [/commande] devient la commande cliquable (sans les crochets). */
+    Component chat(String texte) {
+        Component c = LEGACY.deserialize(texte);
+        return c.replaceText(TextReplacementConfig.builder().match(COMMANDE).replacement((r, b) -> {
+            String commande = r.group(1);
+            return b.content(commande).clickEvent(ClickEvent.runCommand(commande));
+        }).build());
+    }
+
+    /** Un texte d'objet (nom, ligne de description) : couleurs, jamais en italique. */
+    static Component objet(String texte) {
+        return LEGACY.deserialize(texte).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+    }
+
+    static List<Component> objets(List<String> lignes) {
+        List<Component> out = new ArrayList<>(lignes.size());
+        for (String l : lignes) {
+            out.add(objet(l));
+        }
+        return out;
+    }
+
+    /** « à l'instant », « il y a 5 min », « il y a 2 h », « hier à 18:40 », « le 28/11 à 18:40 ». */
+    String quand(long ms, ZoneId fuseau) {
+        long ecart = System.currentTimeMillis() - ms;
+        if (ecart < 60_000) {
+            return texte("temps.instant");
+        }
+        if (ecart < 3_600_000) {
+            return texte("temps.minutes", "n", String.valueOf(ecart / 60_000));
+        }
+        ZonedDateTime z = Instant.ofEpochMilli(ms).atZone(fuseau);
+        LocalDate aujourdhui = LocalDate.now(fuseau);
+        if (z.toLocalDate().equals(aujourdhui)) {
+            return texte("temps.heures", "n", String.valueOf(ecart / 3_600_000));
+        }
+        if (z.toLocalDate().equals(aujourdhui.minusDays(1))) {
+            return texte("temps.hier", "heure", HEURE.format(z));
+        }
+        return texte("temps.date", "date", DATE.format(z), "heure", HEURE.format(z));
+    }
+}

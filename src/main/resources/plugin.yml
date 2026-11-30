@@ -1,0 +1,58 @@
+name: SHMoney
+version: '${project.version}'
+main: org.Cry_Legende.sHMoney.SHMoney
+api-version: '1.21'
+author: Cry_Legende
+description: Menu de l'argent du joueur et journal de chaque mouvement d'argent avec sa source.
+# Vault : l'argent (obligatoire). EssentialsX : le journal (chaque changement de solde). PlaceholderAPI : valeurs d'autres
+# plugins dans les menus. SHCoffres : argent en attente dans les coffres et récolte. ViaVersion : version du client pour
+# les dialogues.
+softdepend:
+  - Vault
+  - Essentials
+  - PlaceholderAPI
+  - SHCoffres
+  - ViaVersion
+# Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
+libraries:
+  - com.zaxxer:HikariCP:5.1.0
+  - org.mariadb.jdbc:mariadb-java-client:3.4.1
+
+commands:
+  money:
+    description: Ouvre le menu de ton argent, ou montre l'argent d'un joueur.
+    usage: /<command> [joueur]
+  bal:
+    description: Ouvre le menu de ton argent, ou montre l'argent d'un joueur.
+    usage: /<command> [joueur]
+  shmoney:
+    description: Administration du menu de l'argent et du journal.
+    usage: /<command> <reload|journal|bilan|statut>
+
+permissions:
+  shmoney.use:
+    description: Ouvrir le menu de /money.
+    default: true
+  shmoney.autres:
+    description: Voir l'argent d'un autre joueur avec /money <joueur>.
+    default: true
+  shmoney.admin:
+    description: Toutes les sous-commandes de /shmoney.
+    default: op
+    children:
+      shmoney.admin.reload: true
+      shmoney.admin.journal: true
+      shmoney.admin.bilan: true
+      shmoney.admin.statut: true
+  shmoney.admin.reload:
+    description: Recharger les fichiers du plugin.
+    default: op
+  shmoney.admin.journal:
+    description: Voir le journal de l'argent d'un joueur.
+    default: op
+  shmoney.admin.bilan:
+    description: Voir l'argent entré et sorti de tout le serveur, par source.
+    default: op
+  shmoney.admin.statut:
+    description: Voir l'état du journal.
+    default: op

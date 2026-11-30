@@ -1,0 +1,490 @@
+# Pages du menu de /money. Chaque objet a une case, une icône (matière Minecraft, ou TETE_JOUEUR pour la tête du joueur),
+# un nom et une description (lore).
+#
+# Dans les textes : codes &, placeholders de PlaceholderAPI (%...%), et valeurs du plugin entre accolades.
+#   {solde} {joueur} {banque}             {banque} = argent de la banque de l'île (config.yml, menu.banque)
+#   {attente} {coffres} {vente}            argent en attente dans les coffres du joueur, nombre de coffres, en vente auto
+#   {gains-jour} {gains-semaine} {gains-mois} {depenses-jour} {depenses-semaine} {depenses-mois}
+#   {gains-jour:<source>} {gains-semaine:<source>} {gains-mois:<source>}   par source de sources.yml
+#   {dernier-1} {dernier-2} {dernier-3}    les trois derniers mouvements (texte dans messages.yml, menu.dernier-*)
+# Une ligne qui commence par [si:x] ne s'affiche que si x est vrai, [sinon:x] seulement s'il est faux. x = ile,
+#   attente, coffres, vente, dernier-1, gains-jour, gains-jour:<source>..., ou un placeholder (%...%) : vrai s'il donne un nombre
+#   non nul, « Yes » ou « Oui ».
+#
+# Actions au clic (liste « clic ») :
+#   [joueur] commande     lancée par le joueur (le menu se ferme)
+#   [console] commande    lancée par la console, {joueur} = son pseudo
+#   [page] historique | gains | gagner | monnaies      [accueil]      [fermer]
+#   [envoyer]             dialogue d'envoi d'argent (pseudo + montant)
+#   [cheque]              dialogue du montant d'un chèque
+#   [recolter]            récolte l'argent en attente de tous les coffres du joueur
+#
+# « bordure » : vitre posée tout autour des pages qui ont bordure: true. « vitres » : cases précises à couvrir de vitres.
+
+bordure: BLACK_STAINED_GLASS_PANE
+
+# Bouton commun de retour vers l'accueil, sur toutes les pages sauf l'accueil.
+retour:
+  case: 49
+  icone: PAPER
+  nom: "&c⤾ Retour"
+  lore:
+    - ""
+    - "&7&o(( Cliquez pour revenir ))"
+
+accueil:
+  titre: "&8&lMenu &8| Mon argent"
+  lignes: 6
+  bordure: true
+  objets:
+    argent:
+      case: 4
+      icone: TETE_JOUEUR
+      nom: "&eTon argent"
+      lore:
+        - ""
+        - "&a{solde} SHCoins &7sur toi"
+        - "[si:ile]&a{banque} &7dans la banque de ton île"
+        - "[si:attente]&a{attente} &7en attente dans tes coffres"
+        - "[si:%ajlb_position_vault_eco_balance_fixed_alltime%]&7%ajlb_position_vault_eco_balance_fixed_alltime%e au classement"
+        - ""
+        - "&7&o(( Cliquez pour voir le classement ))"
+      clic:
+        - "[joueur] baltop"
+    vendre:
+      case: 11
+      icone: HOPPER
+      nom: "&aVendre"
+      lore:
+        - ""
+        - "&7Vends tes objets au prix de la boutique."
+        - "[si:gains-jour:boutique]&a+{gains-jour:boutique} SHCoins &7vendus aujourd'hui"
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[joueur] vendre"
+    hdv:
+      case: 12
+      icone: BELL
+      nom: "&6Hôtel des ventes"
+      lore:
+        - ""
+        - "&7Vends aux autres joueurs,"
+        - "&7au prix que tu choisis."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[joueur] hdv"
+    vente-auto:
+      case: 13
+      icone: CHEST
+      nom: "&aVente automatique"
+      lore:
+        - ""
+        - "[si:vente]&7{vente} coffres en vente automatique"
+        - "[sinon:vente]&7Aucun coffre en vente automatique."
+        - "[si:gains-jour:coffres]&a+{gains-jour:coffres} SHCoins &7aujourd'hui"
+        - "[si:attente]&a{attente} SHCoins &7en attente"
+        - ""
+        - "[si:attente]&7&o(( Cliquez pour tout récolter ))"
+        - "[sinon:attente]&7Un collecteur en vente automatique"
+        - "[sinon:attente]&7vend ce qu'il ramasse, même sans toi."
+      clic:
+        - "[recolter]"
+    metiers:
+      case: 14
+      icone: IRON_PICKAXE
+      nom: "&6Métiers"
+      lore:
+        - ""
+        - "&7Tes métiers donnent des &6JobsPoints ☀&7,"
+        - "&7à dépenser dans la boutique des métiers."
+        - "&6%shjobs_player_points% JobsPoints ☀"
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[joueur] jobs"
+    gagner:
+      case: 15
+      icone: BOOK
+      nom: "&eGagner de l'argent"
+      lore:
+        - ""
+        - "&7Les façons de gagner,"
+        - "&7pour ton niveau."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[page] gagner"
+    boutique:
+      case: 19
+      icone: EMERALD
+      nom: "&bBoutique"
+      lore:
+        - ""
+        - "&7Achète et vends des objets."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[joueur] shop"
+    banque:
+      case: 21
+      icone: ENDER_CHEST
+      nom: "&dBanque de l'île"
+      lore:
+        - ""
+        - "[si:ile]&a{banque} SHCoins &7à ton île"
+        - "&7L'argent commun de l'île,"
+        - "&7partagé avec tes membres."
+        - "&7Les coffres en mode île y versent leurs ventes."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[console] dm open is_bank {joueur}"
+    envoyer:
+      case: 23
+      icone: PAPER
+      nom: "&aEnvoyer de l'argent"
+      lore:
+        - ""
+        - "&7Donne des SHCoins à un joueur."
+        - "&7Tu peux écrire 50000, 50k ou 1,5M."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[envoyer]"
+    cheque:
+      case: 25
+      icone: MAP
+      nom: "&fChèque"
+      lore:
+        - ""
+        - "&7Transforme de l'argent en objet,"
+        - "&7à donner ou à vendre (5 % de frais)."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[cheque]"
+    historique:
+      case: 29
+      icone: WRITABLE_BOOK
+      nom: "&eHistorique"
+      lore:
+        - ""
+        - "&7Ce qui est entré et sorti de ton compte."
+        - "[si:dernier-1]{dernier-1}"
+        - "[si:dernier-2]{dernier-2}"
+        - "[si:dernier-3]{dernier-3}"
+        - ""
+        - "&7&o(( Cliquez pour tout voir ))"
+      clic:
+        - "[page] historique"
+    gains:
+      case: 31
+      icone: CLOCK
+      nom: "&eMes gains"
+      lore:
+        - ""
+        - "&a+{gains-jour} SHCoins &7aujourd'hui"
+        - "&a+{gains-semaine} &7ces 7 jours"
+        - ""
+        - "&7&o(( Cliquez pour le détail par source ))"
+      clic:
+        - "[page] gains"
+    monnaies:
+      case: 33
+      icone: AMETHYST_SHARD
+      nom: "&dAutres monnaies"
+      lore:
+        - ""
+        - "&d%azlink_money% tokens"
+        - "&6%shjobs_player_points% JobsPoints ☀"
+        - "&b%playerpoints_points% Flocons ❄"
+        - "&bNiveau de network %shnetworklevel_level%"
+        - ""
+        - "&7&o(( Cliquez pour savoir à quoi elles servent ))"
+      clic:
+        - "[page] monnaies"
+    fermer:
+      case: 49
+      icone: BARRIER
+      nom: "&cFermer"
+      clic:
+        - "[fermer]"
+
+historique:
+  titre: "&8&lMenu &8| Historique"
+  lignes: 6
+  bordure: false
+  vitres: ["45-53"]
+  # Cases des mouvements, du plus récent au plus ancien.
+  cases: ["0-44"]
+  ligne:
+    nom-entree: "&a+{montant} SHCoins"
+    nom-sortie: "&c-{montant} SHCoins"
+    lore:
+      - "&7{source}"
+      - "[si:detail]&8{detail}"
+      - "[si:plusieurs]&7{nombre} fois"
+      - "&8{quand}"
+  precedent:
+    case: 45
+    icone: ARROW
+    nom: "&7Page précédente"
+  suivant:
+    case: 53
+    icone: ARROW
+    nom: "&7Page suivante"
+  filtre:
+    case: 47
+    tout:
+      icone: HOPPER
+      nom: "&fTout"
+      lore:
+        - "&7Entrées et sorties."
+        - ""
+        - "&7&o(( Cliquez pour voir les entrées ))"
+    entrees:
+      icone: LIME_DYE
+      nom: "&aEntrées"
+      lore:
+        - "&7Seulement ce que tu as gagné."
+        - ""
+        - "&7&o(( Cliquez pour voir les sorties ))"
+    sorties:
+      icone: RED_DYE
+      nom: "&cSorties"
+      lore:
+        - "&7Seulement ce que tu as dépensé."
+        - ""
+        - "&7&o(( Cliquez pour tout voir ))"
+  vide:
+    case: 22
+    icone: PAPER
+    nom: "&7Rien pour l'instant"
+    lore:
+      - "&7Tes ventes, achats et gains"
+      - "&7s'afficheront ici."
+  indisponible:
+    case: 22
+    icone: BARRIER
+    nom: "&cHistorique indisponible"
+    lore:
+      - "&7Réessaie dans un instant."
+
+gains:
+  titre: "&8&lMenu &8| Mes gains"
+  lignes: 6
+  bordure: true
+  cases: ["10-16", "19-25", "28-34", "37-43"]
+  source:
+    nom: "&e{source}"
+    lore-entrees:
+      - "&a+{jour} &7aujourd'hui"
+      - "&a+{semaine} &7ces 7 jours"
+      - "&a+{mois} &7ces 30 jours"
+    lore-sorties:
+      - "&c-{jour} &7aujourd'hui"
+      - "&c-{semaine} &7ces 7 jours"
+      - "&c-{mois} &7ces 30 jours"
+  total-entrees:
+    case: 4
+    icone: GOLD_INGOT
+    nom: "&eTout ce que tu as gagné"
+    lore:
+      - "&a+{gains-jour} &7aujourd'hui"
+      - "&a+{gains-semaine} &7ces 7 jours"
+      - "&a+{gains-mois} &7ces 30 jours"
+  total-sorties:
+    case: 4
+    icone: GOLD_INGOT
+    nom: "&eTout ce que tu as dépensé"
+    lore:
+      - "&c-{depenses-jour} &7aujourd'hui"
+      - "&c-{depenses-semaine} &7ces 7 jours"
+      - "&c-{depenses-mois} &7ces 30 jours"
+  mode:
+    case: 48
+    entrees:
+      icone: LIME_DYE
+      nom: "&aGains"
+      lore:
+        - "&7D'où vient ton argent."
+        - ""
+        - "&7&o(( Cliquez pour voir tes dépenses ))"
+    sorties:
+      icone: RED_DYE
+      nom: "&cDépenses"
+      lore:
+        - "&7Où part ton argent."
+        - ""
+        - "&7&o(( Cliquez pour voir tes gains ))"
+  vide:
+    case: 22
+    icone: PAPER
+    nom: "&7Rien ces 30 derniers jours"
+  indisponible:
+    case: 22
+    icone: BARRIER
+    nom: "&cIndisponible"
+    lore:
+      - "&7Réessaie dans un instant."
+
+# Conseils rangés par palier du joueur (config.yml, menu.palier) : un objet sans « paliers » s'affiche pour tous.
+gagner:
+  titre: "&8&lMenu &8| Gagner de l'argent"
+  lignes: 6
+  bordure: true
+  objets:
+    titre:
+      case: 4
+      icone: BOOK
+      nom: "&eGagner de l'argent"
+      lore:
+        - "&7Ce qui marche le mieux"
+        - "&7à ton niveau."
+    quetes:
+      case: 20
+      paliers: [1, 2]
+      icone: WRITABLE_BOOK
+      nom: "&eFais tes quêtes"
+      lore:
+        - ""
+        - "&7Les quêtes donnent de l'argent"
+        - "&7et des récompenses."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[joueur] quest"
+    vendre:
+      case: 22
+      paliers: [1, 2]
+      icone: HOPPER
+      nom: "&aVends tes récoltes"
+      lore:
+        - ""
+        - "&7Dépose pierre, récoltes et drops"
+        - "&7dans /sell, payés au prix de la boutique."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[joueur] vendre"
+    hdv:
+      case: 24
+      paliers: [1, 2]
+      icone: BELL
+      nom: "&6Vends à l'hôtel des ventes"
+      lore:
+        - ""
+        - "&7Clés, lucky blocks et spawners"
+        - "&7se vendent bien aux autres joueurs."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[joueur] hdv"
+    evenements:
+      case: 31
+      paliers: [1, 2]
+      icone: FIREWORK_ROCKET
+      nom: "&dParticipe aux événements"
+      lore:
+        - ""
+        - "&7Tournois, jeux du chat et box"
+        - "&7rapportent de l'argent."
+    collecteur:
+      case: 20
+      paliers: [3, 4, 5]
+      icone: CHEST
+      nom: "&aCollecteur en vente automatique"
+      lore:
+        - ""
+        - "&7Un collecteur posé près de ton générateur"
+        - "&7vend ce qu'il ramasse, même sans toi."
+    shops:
+      case: 22
+      paliers: [3, 4, 5]
+      icone: OAK_SIGN
+      nom: "&eOuvre un shop"
+      lore:
+        - ""
+        - "&7Un panneau sur un coffre vend tes objets"
+        - "&7aux autres joueurs, même quand tu n'es pas là."
+    baton:
+      case: 24
+      paliers: [3, 4, 5]
+      icone: BLAZE_ROD
+      nom: "&6Bâton de vente"
+      lore:
+        - ""
+        - "&7Vend d'un clic tout un coffre,"
+        - "&7avec un bonus selon le bâton."
+    hdv-gros:
+      case: 31
+      paliers: [3, 4, 5]
+      icone: BELL
+      nom: "&6Hôtel des ventes"
+      lore:
+        - ""
+        - "&7Vends tes objets rares au prix"
+        - "&7que tu choisis."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[joueur] hdv"
+
+monnaies:
+  titre: "&8&lMenu &8| Autres monnaies"
+  lignes: 6
+  bordure: true
+  objets:
+    shcoins:
+      case: 20
+      icone: GOLD_INGOT
+      nom: "&aSHCoins"
+      lore:
+        - "&a{solde} SHCoins"
+        - ""
+        - "&7La monnaie du jeu, gagnée en"
+        - "&7vendant et en jouant."
+    tokens:
+      case: 21
+      icone: DIAMOND
+      nom: "&dTokens"
+      lore:
+        - "&d%azlink_money% tokens"
+        - ""
+        - "&7La monnaie de la boutique du site"
+        - "&7(grades, clés...). 1 € = 100 tokens."
+    jobspoints:
+      case: 22
+      icone: IRON_PICKAXE
+      nom: "&6JobsPoints ☀"
+      lore:
+        - "&6%shjobs_player_points% JobsPoints ☀"
+        - ""
+        - "&7Gagnés avec les métiers, à dépenser"
+        - "&7dans la boutique des métiers."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[joueur] jobs"
+    flocons:
+      case: 23
+      icone: SNOWBALL
+      nom: "&bFlocons ❄"
+      lore:
+        - "&b%playerpoints_points% Flocons ❄"
+        - ""
+        - "&7La monnaie de l'événement de Noël."
+    network:
+      case: 24
+      icone: EXPERIENCE_BOTTLE
+      nom: "&bNiveau de network"
+      lore:
+        - "&bNiveau %shnetworklevel_level%"
+        - ""
+        - "&7L'expérience gagnée sur tout le réseau."
+        - ""
+        - "&7&o(( Cliquez pour ouvrir ))"
+      clic:
+        - "[joueur] network"
