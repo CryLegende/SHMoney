@@ -1,8 +1,8 @@
 # Messages de SHMoney. Codes & et &#rrggbb ; [/commande] devient la commande cliquable ; un message vide n'est pas envoyé.
 
 commande:
-  usage-console: "&7&l« &6&lSH &8&l» &7Depuis la console, tape &e/{commande} <joueur>&7."
-  permission: "&7&l« &c&lSH &8&l» &7Tu n'as pas la permission."
+  usage-console: "&7&l« &6&lSH &8&l» &7Depuis la console, tapez &e/{commande} <joueur>&7."
+  permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la permission."
 
 solde:
   autre: "&7&l« &a&lSH &8&l» &e{joueur} &7a &a{montant} SHCoins&7."
@@ -10,10 +10,10 @@ solde:
 
 envoi:
   # Au-dessus de envoi.confirmation-au-dessus. {commande} = la commande avec le mot de confirmation.
-  confirmer: "&7&l« &6&lSH &8&l» &7Envoyer &a{montant} SHCoins &7à &e{joueur} &7? Clique sur Confirmer ou tape &e{commande}&7."
+  confirmer: "&7&l« &6&lSH &8&l» &7Envoyer &a{montant} SHCoins &7à &e{joueur} &7? Cliquez sur Confirmer ou tapez &e{commande}&7."
   bouton-confirmer: "&a&l[Confirmer]"
   # Client sans dialogue (version trop ancienne) : un clic propose /pay dans la barre de chat.
-  sans-dialogue: "&7&l« &a&lSH &8&l» &7Tape &e/pay <joueur> <montant> &7(50000, 50k ou 1,5M). &8(Cliquez pour l'écrire)"
+  sans-dialogue: "&7&l« &a&lSH &8&l» &7Tapez &e/pay <joueur> <montant> &7(50000, 50k ou 1,5M). &8(Cliquez pour l'écrire)"
   dialogue:
     lignes:
       - "&7&l« &a&lSkyHand &8&l»"
@@ -23,11 +23,11 @@ envoi:
     champ-montant: "Montant en SHCoins"
     valider: "&aEnvoyer"
     annuler: "&cAnnuler"
-  erreur-joueur: "&cÉcris le pseudo du joueur."
+  erreur-joueur: "&cÉcrivez le pseudo du joueur."
   erreur-inconnu: "&cAucun joueur nommé {joueur}."
-  erreur-soi-meme: "&cTu ne peux pas t'envoyer de l'argent."
-  erreur-montant: "&cCe montant ne se lit pas. Écris par exemple 50000, 50k ou 1,5M."
-  erreur-fonds: "&cTu n'as pas assez d'argent."
+  erreur-soi-meme: "&cVous ne pouvez pas vous envoyer d'argent."
+  erreur-montant: "&cCe montant ne se lit pas. Écrivez par exemple 50000, 50k ou 1,5M."
+  erreur-fonds: "&cVous n'avez pas assez d'argent."
   confirmation:
     lignes:
       - "&7&l« &6&lSkyHand &8&l»"
@@ -39,23 +39,23 @@ cheque:
   # Commande de SHWithdraw lancée par le joueur, et mot qui demande tout son argent.
   commande: cheque
   mot-tout: tout
-  sans-dialogue: "&7&l« &a&lSH &8&l» &7Tape &e/cheque <montant> &7(ou /cheque all). &8(Cliquez pour l'écrire)"
+  sans-dialogue: "&7&l« &a&lSH &8&l» &7Tapez &e/cheque <montant> &7(ou /cheque all). &8(Cliquez pour l'écrire)"
   dialogue:
     lignes:
       - "&7&l« &a&lSkyHand &8&l»"
       - "&fFaire un chèque"
-      - "&7Le chèque est un objet à donner ou à vendre (5 % de frais). Écris « tout » pour tout ton argent."
+      - "&7Le chèque est un objet à donner ou à vendre (5 % de frais). Écrivez « tout » pour tout votre argent."
     champ-montant: "Montant en SHCoins"
     valider: "&aFaire le chèque"
     annuler: "&cAnnuler"
-  erreur-montant: "&cCe montant ne se lit pas. Écris par exemple 50000, 50k ou 1,5M."
+  erreur-montant: "&cCe montant ne se lit pas. Écrivez par exemple 50000, 50k ou 1,5M."
 
 dialogue:
-  expire: "&7&l« &c&lSH &8&l» &7Cette fenêtre a expiré, rouvre-la depuis /money."
+  expire: "&7&l« &c&lSH &8&l» &7Cette fenêtre a expiré, rouvrez-la depuis /money."
 
 recolte:
   ok: "&7&l« &a&lSH &8&l» &7Coffres récoltés &8• &a+{montant} SHCoins &7(/money)"
-  vide: "&7&l« &6&lSH &8&l» &7Aucun argent en attente dans tes coffres."
+  vide: "&7&l« &6&lSH &8&l» &7Aucun argent en attente dans vos coffres."
 
 historique:
   recu-de: "Reçu de {joueur}"

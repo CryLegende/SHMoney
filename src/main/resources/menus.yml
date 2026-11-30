@@ -40,12 +40,12 @@ accueil:
     argent:
       case: 4
       icone: TETE_JOUEUR
-      nom: "&eTon argent"
+      nom: "&eVotre argent"
       lore:
         - ""
-        - "&a{solde} SHCoins &7sur toi"
-        - "[si:ile]&a{banque} &7dans la banque de ton île"
-        - "[si:attente]&a{attente} &7en attente dans tes coffres"
+        - "&a{solde} SHCoins &7sur vous"
+        - "[si:ile]&a{banque} &7dans la banque de votre île"
+        - "[si:attente]&a{attente} &7en attente dans vos coffres"
         - "[si:%ajlb_position_vault_eco_balance_fixed_alltime%]&7%ajlb_position_vault_eco_balance_fixed_alltime%e au classement"
         - ""
         - "&7&o(( Cliquez pour voir le classement ))"
@@ -57,7 +57,7 @@ accueil:
       nom: "&aVendre"
       lore:
         - ""
-        - "&7Vends tes objets au prix de la boutique."
+        - "&7Vendez vos objets au prix de la boutique."
         - "[si:gains-jour:boutique]&a+{gains-jour:boutique} SHCoins &7vendus aujourd'hui"
         - ""
         - "&7&o(( Cliquez pour ouvrir ))"
@@ -69,8 +69,8 @@ accueil:
       nom: "&6Hôtel des ventes"
       lore:
         - ""
-        - "&7Vends aux autres joueurs,"
-        - "&7au prix que tu choisis."
+        - "&7Vendez aux autres joueurs,"
+        - "&7au prix que vous choisissez."
         - ""
         - "&7&o(( Cliquez pour ouvrir ))"
       clic:
@@ -88,7 +88,7 @@ accueil:
         - ""
         - "[si:attente]&7&o(( Cliquez pour tout récolter ))"
         - "[sinon:attente]&7Un collecteur en vente automatique"
-        - "[sinon:attente]&7vend ce qu'il ramasse, même sans toi."
+        - "[sinon:attente]&7vend ce qu'il ramasse, même sans vous."
       clic:
         - "[recolter]"
     metiers:
@@ -97,7 +97,7 @@ accueil:
       nom: "&6Métiers"
       lore:
         - ""
-        - "&7Tes métiers donnent des &6JobsPoints ☀&7,"
+        - "&7Vos métiers donnent des &6JobsPoints ☀&7,"
         - "&7à dépenser dans la boutique des métiers."
         - "&6%shjobs_player_points% JobsPoints ☀"
         - ""
@@ -111,7 +111,7 @@ accueil:
       lore:
         - ""
         - "&7Les façons de gagner,"
-        - "&7pour ton niveau."
+        - "&7pour votre niveau."
         - ""
         - "&7&o(( Cliquez pour ouvrir ))"
       clic:
@@ -122,7 +122,7 @@ accueil:
       nom: "&bBoutique"
       lore:
         - ""
-        - "&7Achète et vends des objets."
+        - "&7Achetez et vendez des objets."
         - ""
         - "&7&o(( Cliquez pour ouvrir ))"
       clic:
@@ -133,9 +133,9 @@ accueil:
       nom: "&dBanque de l'île"
       lore:
         - ""
-        - "[si:ile]&a{banque} SHCoins &7à ton île"
+        - "[si:ile]&a{banque} SHCoins &7à votre île"
         - "&7L'argent commun de l'île,"
-        - "&7partagé avec tes membres."
+        - "&7partagé avec vos membres."
         - "&7Les coffres en mode île y versent leurs ventes."
         - ""
         - "&7&o(( Cliquez pour ouvrir ))"
@@ -147,8 +147,8 @@ accueil:
       nom: "&aEnvoyer de l'argent"
       lore:
         - ""
-        - "&7Donne des SHCoins à un joueur."
-        - "&7Tu peux écrire 50000, 50k ou 1,5M."
+        - "&7Donnez des SHCoins à un joueur."
+        - "&7Vous pouvez écrire 50000, 50k ou 1,5M."
         - ""
         - "&7&o(( Cliquez pour ouvrir ))"
       clic:
@@ -159,7 +159,7 @@ accueil:
       nom: "&fChèque"
       lore:
         - ""
-        - "&7Transforme de l'argent en objet,"
+        - "&7Transformez de l'argent en objet,"
         - "&7à donner ou à vendre (5 % de frais)."
         - ""
         - "&7&o(( Cliquez pour ouvrir ))"
@@ -171,7 +171,7 @@ accueil:
       nom: "&eHistorique"
       lore:
         - ""
-        - "&7Ce qui est entré et sorti de ton compte."
+        - "&7Ce qui est entré et sorti de votre compte."
         - "[si:dernier-1]{dernier-1}"
         - "[si:dernier-2]{dernier-2}"
         - "[si:dernier-3]{dernier-3}"
@@ -248,14 +248,14 @@ historique:
       icone: LIME_DYE
       nom: "&aEntrées"
       lore:
-        - "&7Seulement ce que tu as gagné."
+        - "&7Seulement ce que vous avez gagné."
         - ""
         - "&7&o(( Cliquez pour voir les sorties ))"
     sorties:
       icone: RED_DYE
       nom: "&cSorties"
       lore:
-        - "&7Seulement ce que tu as dépensé."
+        - "&7Seulement ce que vous avez dépensé."
         - ""
         - "&7&o(( Cliquez pour tout voir ))"
   vide:
@@ -263,7 +263,7 @@ historique:
     icone: PAPER
     nom: "&7Rien pour l'instant"
     lore:
-      - "&7Tes ventes, achats et gains"
+      - "&7Vos ventes, achats et gains"
       - "&7s'afficheront ici."
   indisponible:
     case: 22
@@ -290,7 +290,7 @@ gains:
   total-entrees:
     case: 4
     icone: GOLD_INGOT
-    nom: "&eTout ce que tu as gagné"
+    nom: "&eTout ce que vous avez gagné"
     lore:
       - "&a+{gains-jour} &7aujourd'hui"
       - "&a+{gains-semaine} &7ces 7 jours"
@@ -298,7 +298,7 @@ gains:
   total-sorties:
     case: 4
     icone: GOLD_INGOT
-    nom: "&eTout ce que tu as dépensé"
+    nom: "&eTout ce que vous avez dépensé"
     lore:
       - "&c-{depenses-jour} &7aujourd'hui"
       - "&c-{depenses-semaine} &7ces 7 jours"
@@ -309,16 +309,16 @@ gains:
       icone: LIME_DYE
       nom: "&aGains"
       lore:
-        - "&7D'où vient ton argent."
+        - "&7D'où vient votre argent."
         - ""
-        - "&7&o(( Cliquez pour voir tes dépenses ))"
+        - "&7&o(( Cliquez pour voir vos dépenses ))"
     sorties:
       icone: RED_DYE
       nom: "&cDépenses"
       lore:
-        - "&7Où part ton argent."
+        - "&7Où part votre argent."
         - ""
-        - "&7&o(( Cliquez pour voir tes gains ))"
+        - "&7&o(( Cliquez pour voir vos gains ))"
   vide:
     case: 22
     icone: PAPER
@@ -342,12 +342,12 @@ gagner:
       nom: "&eGagner de l'argent"
       lore:
         - "&7Ce qui marche le mieux"
-        - "&7à ton niveau."
+        - "&7à votre niveau."
     quetes:
       case: 20
       paliers: [1, 2]
       icone: WRITABLE_BOOK
-      nom: "&eFais tes quêtes"
+      nom: "&eFaites vos quêtes"
       lore:
         - ""
         - "&7Les quêtes donnent de l'argent"
@@ -360,10 +360,10 @@ gagner:
       case: 22
       paliers: [1, 2]
       icone: HOPPER
-      nom: "&aVends tes récoltes"
+      nom: "&aVendez vos récoltes"
       lore:
         - ""
-        - "&7Dépose pierre, récoltes et drops"
+        - "&7Déposez pierre, récoltes et drops"
         - "&7dans /sell, payés au prix de la boutique."
         - ""
         - "&7&o(( Cliquez pour ouvrir ))"
@@ -373,7 +373,7 @@ gagner:
       case: 24
       paliers: [1, 2]
       icone: BELL
-      nom: "&6Vends à l'hôtel des ventes"
+      nom: "&6Vendez à l'hôtel des ventes"
       lore:
         - ""
         - "&7Clés, lucky blocks et spawners"
@@ -386,7 +386,7 @@ gagner:
       case: 31
       paliers: [1, 2]
       icone: FIREWORK_ROCKET
-      nom: "&dParticipe aux événements"
+      nom: "&dParticipez aux événements"
       lore:
         - ""
         - "&7Tournois, jeux du chat et box"
@@ -398,17 +398,17 @@ gagner:
       nom: "&aCollecteur en vente automatique"
       lore:
         - ""
-        - "&7Un collecteur posé près de ton générateur"
-        - "&7vend ce qu'il ramasse, même sans toi."
+        - "&7Un collecteur posé près de votre générateur"
+        - "&7vend ce qu'il ramasse, même sans vous."
     shops:
       case: 22
       paliers: [3, 4, 5]
       icone: OAK_SIGN
-      nom: "&eOuvre un shop"
+      nom: "&eOuvrez un shop"
       lore:
         - ""
-        - "&7Un panneau sur un coffre vend tes objets"
-        - "&7aux autres joueurs, même quand tu n'es pas là."
+        - "&7Un panneau sur un coffre vend vos objets"
+        - "&7aux autres joueurs, même quand vous n'êtes pas là."
     baton:
       case: 24
       paliers: [3, 4, 5]
@@ -425,8 +425,8 @@ gagner:
       nom: "&6Hôtel des ventes"
       lore:
         - ""
-        - "&7Vends tes objets rares au prix"
-        - "&7que tu choisis."
+        - "&7Vendez vos objets rares au prix"
+        - "&7que vous choisissez."
         - ""
         - "&7&o(( Cliquez pour ouvrir ))"
       clic:
