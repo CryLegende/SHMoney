@@ -42,6 +42,7 @@ final class Menus implements Listener {
     static final String GAINS = "gains";
     static final String GAGNER = "gagner";
     static final String MONNAIES = "monnaies";
+    static final String ENVOYER = "envoyer";
 
     /** Un menu ouvert : sa page, son état et l'action de chaque case. */
     private static final class Ecran implements InventoryHolder {
@@ -94,11 +95,20 @@ final class Menus implements Listener {
             plugin.getLogger().warning("menus.yml : page « " + page + " » absente.");
             return;
         }
+        if (ENVOYER.equals(page)) {
+            plugin.journal().destinataires(p.getUniqueId(), plugin.sources().envoi, Math.max(0, s.getInt("recents", 9)))
+                    .whenComplete((l, e) -> {
+                        if (plugin.isEnabled()) {
+                            Bukkit.getScheduler().runTask(plugin, () -> afficher(p, page, numero, filtre, null, l == null ? List.of() : l));
+                        }
+                    });
+            return;
+        }
         int parPage = HISTORIQUE.equals(page) ? cases(s, "cases").size() : ACCUEIL.equals(page) ? 3 : 0;
         int debut = HISTORIQUE.equals(page) ? numero * parPage : 0;
         boolean totaux = ACCUEIL.equals(page) || GAINS.equals(page);
         if (parPage == 0 && !totaux) {
-            Bukkit.getScheduler().runTask(plugin, () -> afficher(p, page, numero, filtre, null));
+            Bukkit.getScheduler().runTask(plugin, () -> afficher(p, page, numero, filtre, null, List.of()));
             return;
         }
         plugin.journal().instantane(p.getUniqueId(), HISTORIQUE.equals(page) ? filtre : 0, debut, parPage)
@@ -107,12 +117,12 @@ final class Menus implements Listener {
                         plugin.getLogger().warning("Menu " + page + " de " + p.getName() + " : " + e);
                     }
                     if (plugin.isEnabled()) {
-                        Bukkit.getScheduler().runTask(plugin, () -> afficher(p, page, numero, filtre, i));
+                        Bukkit.getScheduler().runTask(plugin, () -> afficher(p, page, numero, filtre, i, List.of()));
                     }
                 });
     }
 
-    private void afficher(Player p, String page, int numero, int filtre, Journal.Instantane i) {
+    private void afficher(Player p, String page, int numero, int filtre, Journal.Instantane i, List<String> recents) {
         if (!p.isOnline()) {
             return;
         }
@@ -135,13 +145,13 @@ final class Menus implements Listener {
             ecran.inventaire = Bukkit.createInventory(ecran, Math.max(1, Math.min(6, s.getInt("lignes", 6))) * 9,
                     Textes.objet(remplir(p, s.getString("titre", ""), v)));
         }
-        remplir(p, ecran, s, i, v);
+        remplir(p, ecran, s, i, v, recents);
         if (nouveau) {
             p.openInventory(ecran.inventaire);
         }
     }
 
-    private void remplir(Player p, Ecran ecran, ConfigurationSection s, Journal.Instantane i, Valeurs v) {
+    private void remplir(Player p, Ecran ecran, ConfigurationSection s, Journal.Instantane i, Valeurs v, List<String> recents) {
         Inventory inv = ecran.inventaire;
         inv.clear();
         ecran.actions.clear();
@@ -171,6 +181,7 @@ final class Menus implements Listener {
             case HISTORIQUE -> historique(p, ecran, s, i);
             case GAINS -> gains(p, ecran, s, i, v);
             case GAGNER -> objets(p, ecran, s.getConfigurationSection("objets"), v, palier(p));
+            case ENVOYER -> envoyer(p, ecran, s, v, recents);
             default -> objets(p, ecran, s.getConfigurationSection("objets"), v, 0);
         }
         if (!ACCUEIL.equals(ecran.page)) {
@@ -247,6 +258,74 @@ final class Menus implements Listener {
                 poser(p, ecran, e, f.getInt("case", -1), v, List.of("[filtre]"));
             }
         }
+    }
+
+    /**
+     * Choix du joueur à qui envoyer de l'argent : ceux à qui on en a déjà envoyé d'abord (connectés ou non), puis les joueurs
+     * connectés que l'on voit, par ordre alphabétique. Un clic demande le montant.
+     */
+    private void envoyer(Player p, Ecran ecran, ConfigurationSection s, Valeurs v, List<String> recents) {
+        List<Integer> cases = cases(s, "cases");
+        Map<String, Player> enLigne = new HashMap<>();
+        List<String> noms = new ArrayList<>();
+        java.util.Set<String> recentsMin = new java.util.HashSet<>();
+        for (String n : recents) {
+            String k = n.toLowerCase(Locale.ROOT);
+            if (!n.equalsIgnoreCase(p.getName()) && recentsMin.add(k)) {
+                noms.add(n);
+            }
+        }
+        List<Player> visibles = new ArrayList<>();
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            if (!o.equals(p) && p.canSee(o)) {
+                visibles.add(o);
+                enLigne.put(o.getName().toLowerCase(Locale.ROOT), o);
+            }
+        }
+        visibles.sort(Comparator.comparing(o -> o.getName().toLowerCase(Locale.ROOT)));
+        for (Player o : visibles) {
+            if (!recentsMin.contains(o.getName().toLowerCase(Locale.ROOT))) {
+                noms.add(o.getName());
+            }
+        }
+        int parPage = Math.max(1, cases.size());
+        int debut = ecran.numero * parPage;
+        ConfigurationSection t = s.getConfigurationSection("joueur");
+        for (int k = 0; debut + k < noms.size() && k < cases.size(); k++) {
+            String nom = noms.get(debut + k);
+            Player o = enLigne.get(nom.toLowerCase(Locale.ROOT));
+            Valeurs x = Valeurs.vide();
+            x.textes().put("joueur", o != null ? o.getName() : nom);
+            x.conditions().put("en-ligne", o != null);
+            x.conditions().put("recent", recentsMin.contains(nom.toLowerCase(Locale.ROOT)));
+            ItemStack it = new ItemStack(Material.PLAYER_HEAD);
+            SkullMeta sm = (SkullMeta) it.getItemMeta();
+            if (o != null) {
+                sm.setPlayerProfile(o.getPlayerProfile());
+            } else {
+                org.bukkit.OfflinePlayer off = Bukkit.getOfflinePlayerIfCached(nom);
+                if (off != null) {
+                    sm.setOwningPlayer(off);
+                }
+            }
+            sm.displayName(Textes.objet(remplir(p, t == null ? "" : t.getString("nom", ""), x)));
+            sm.lore(Textes.objets(lignes(p, t == null ? List.of() : t.getStringList("lore"), x)));
+            sm.addItemFlags(ItemFlag.values());
+            it.setItemMeta(sm);
+            ecran.inventaire.setItem(cases.get(k), it);
+            ecran.actions.put(cases.get(k), List.of("[payer] " + (o != null ? o.getName() : nom)));
+        }
+        if (noms.isEmpty()) {
+            poser(p, ecran, s.getConfigurationSection("vide"), v, List.of());
+        }
+        if (ecran.numero > 0) {
+            poser(p, ecran, s.getConfigurationSection("precedent"), v, List.of("[precedent]"));
+        }
+        if (debut + cases.size() < noms.size()) {
+            poser(p, ecran, s.getConfigurationSection("suivant"), v, List.of("[suivant]"));
+        }
+        poser(p, ecran, s.getConfigurationSection("info"), v, List.of());
+        poser(p, ecran, s.getConfigurationSection("ecrire"), v, List.of("[envoyer]"));
     }
 
     private void gains(Player p, Ecran ecran, ConfigurationSection s, Journal.Instantane i, Valeurs total) {
@@ -564,6 +643,9 @@ final class Menus implements Listener {
         } else if (a.equals("[envoyer]")) {
             r.sonClic.jouer(p);
             plugin.envoi().ouvrir(p, null, "", "");
+        } else if (a.startsWith("[payer]")) {
+            r.sonClic.jouer(p);
+            plugin.envoi().ouvrirMontant(p, action.substring("[payer]".length()).trim(), null, "");
         } else if (a.equals("[cheque]")) {
             r.sonClic.jouer(p);
             plugin.envoi().ouvrirCheque(p, null, "");

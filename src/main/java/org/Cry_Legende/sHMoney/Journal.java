@@ -269,6 +269,36 @@ final class Journal {
         }, fil);
     }
 
+    /** Les derniers joueurs à qui ce joueur a envoyé de l'argent (30 jours), du plus récent au plus ancien, sans doublon. */
+    CompletableFuture<List<String>> destinataires(UUID joueur, String source, int nombre) {
+        return CompletableFuture.supplyAsync(() -> {
+            Reglages r = plugin.reglages();
+            trier(r.delaiMs);
+            Map<String, Long> vus = new HashMap<>();
+            List<Ligne> memoire = new ArrayList<>(ouvertes.values());
+            memoire.addAll(fermees);
+            for (Ligne l : memoire) {
+                if (l.joueur.equals(joueur) && l.source.equals(source) && l.montant < 0 && !l.detail.isEmpty()) {
+                    vus.merge(l.detail, l.fin, Math::max);
+                }
+            }
+            try {
+                for (Object[] o : base.destinataires(joueur, source, nombre, System.currentTimeMillis() - r.joursDetail * 86_400_000L)) {
+                    vus.merge((String) o[0], (Long) o[1], Math::max);
+                }
+            } catch (SQLException e) {
+                // sans base : seulement ce qui est en mémoire
+            }
+            List<Map.Entry<String, Long>> l = new ArrayList<>(vus.entrySet());
+            l.sort(Map.Entry.<String, Long>comparingByValue().reversed());
+            List<String> out = new ArrayList<>();
+            for (int k = 0; k < l.size() && k < nombre; k++) {
+                out.add(l.get(k).getKey());
+            }
+            return out;
+        }, fil);
+    }
+
     private static boolean garder(double montant, int filtre) {
         return filtre == 0 || (filtre > 0 ? montant > 0 : montant < 0);
     }

@@ -23,6 +23,13 @@ envoi:
     champ-montant: "Montant en SHCoins"
     valider: "&aEnvoyer"
     annuler: "&cAnnuler"
+  # Joueur choisi dans le menu (tête) : seulement le montant.
+  dialogue-montant:
+    lignes:
+      - "&7&l« &a&lSkyHand &8&l»"
+      - "&fEnvoyer de l'argent à &e{joueur}"
+      - "&7Le montant peut s'écrire 50000, 50k ou 1,5M."
+  sans-dialogue-joueur: "&7&l« &a&lSH &8&l» &7Tapez &e/pay {joueur} <montant> &7(50000, 50k ou 1,5M). &8(Cliquez pour l'écrire)"
   erreur-joueur: "&cÉcrivez le pseudo du joueur."
   erreur-inconnu: "&cAucun joueur nommé {joueur}."
   erreur-soi-meme: "&cVous ne pouvez pas vous envoyer d'argent."

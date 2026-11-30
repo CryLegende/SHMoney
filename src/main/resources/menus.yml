@@ -14,8 +14,9 @@
 # Actions au clic (liste « clic ») :
 #   [joueur] commande     lancée par le joueur (le menu se ferme)
 #   [console] commande    lancée par la console, {joueur} = son pseudo
-#   [page] historique | gains | gagner | monnaies      [accueil]      [fermer]
+#   [page] historique | gains | gagner | monnaies | envoyer      [accueil]      [fermer]
 #   [envoyer]             dialogue d'envoi d'argent (pseudo + montant)
+#   [payer] pseudo        dialogue du montant à envoyer à ce joueur
 #   [cheque]              dialogue du montant d'un chèque
 #   [recolter]            récolte l'argent en attente de tous les coffres du joueur
 #
@@ -150,9 +151,9 @@ accueil:
         - "&7Donnez des SHCoins à un joueur."
         - "&7Vous pouvez écrire 50000, 50k ou 1,5M."
         - ""
-        - "&7&o(( Cliquez pour ouvrir ))"
+        - "&7&o(( Cliquez pour choisir le joueur ))"
       clic:
-        - "[envoyer]"
+        - "[page] envoyer"
     cheque:
       case: 25
       icone: MAP
@@ -329,6 +330,54 @@ gains:
     nom: "&cIndisponible"
     lore:
       - "&7Réessaie dans un instant."
+
+# Choix du joueur à qui envoyer de l'argent : têtes des joueurs à qui on en a déjà envoyé (« recents » au plus, 30 jours),
+# puis des joueurs connectés, par ordre alphabétique. Un clic sur une tête demande le montant.
+envoyer:
+  titre: "&8&lMenu &8| Envoyer de l'argent"
+  lignes: 6
+  bordure: false
+  vitres: ["0-8", "45-53"]
+  cases: ["9-44"]
+  recents: 9
+  info:
+    case: 4
+    icone: PAPER
+    nom: "&aEnvoyer de l'argent"
+    lore:
+      - "&7Choisissez un joueur, puis le montant."
+      - "&7Ceux à qui vous avez déjà envoyé"
+      - "&7de l'argent sont en premier."
+  joueur:
+    nom: "&e{joueur}"
+    lore:
+      - "[si:en-ligne]&aEn ligne"
+      - "[sinon:en-ligne]&7Hors ligne"
+      - "[si:recent]&7Vous lui avez déjà envoyé de l'argent."
+      - ""
+      - "&7&o(( Cliquez pour choisir le montant ))"
+  ecrire:
+    case: 47
+    icone: NAME_TAG
+    nom: "&eÉcrire un pseudo"
+    lore:
+      - "&7Pour un joueur absent de la liste."
+      - ""
+      - "&7&o(( Cliquez pour écrire ))"
+  precedent:
+    case: 45
+    icone: ARROW
+    nom: "&7Page précédente"
+  suivant:
+    case: 53
+    icone: ARROW
+    nom: "&7Page suivante"
+  vide:
+    case: 22
+    icone: PAPER
+    nom: "&7Personne d'autre en ligne"
+    lore:
+      - "&7Écrivez un pseudo avec le bouton en bas."
 
 # Conseils rangés par palier du joueur (config.yml, menu.palier) : un objet sans « paliers » s'affiche pour tous.
 gagner:

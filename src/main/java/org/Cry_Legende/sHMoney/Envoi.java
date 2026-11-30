@@ -112,36 +112,60 @@ final class Envoi implements Listener {
         plugin.dialogues().montrer(p, "envoyer", ecran, this::reponse);
     }
 
+    /** Joueur choisi dans le menu : dialogue du montant seul, ou la commande à compléter pour un client sans dialogue. */
+    void ouvrirMontant(Player p, String nom, String erreur, String montant) {
+        Textes t = plugin.textes();
+        if (!plugin.dialogues().possible(p)) {
+            p.closeInventory();
+            p.sendMessage(t.chat(t.texte("envoi.sans-dialogue-joueur", "joueur", nom)).clickEvent(ClickEvent.suggestCommand("/pay " + nom + " ")));
+            return;
+        }
+        p.closeInventory();
+        Dialogues.Ecran ecran = new Dialogues.Ecran(lignes("envoi.dialogue-montant.lignes", "joueur", nom), erreur,
+                List.of(new Dialogues.Champ("montant", t.texte("envoi.dialogue.champ-montant"), montant, 24)),
+                t.texte("envoi.dialogue.valider"), t.texte("envoi.dialogue.annuler"));
+        plugin.dialogues().montrer(p, "montant", ecran, (q, valide, v) -> {
+            if (!valide) {
+                plugin.dialogues().fermer(q);
+                return;
+            }
+            verifier(q, nom, v.getOrDefault("montant", "").trim(), true);
+        });
+    }
+
     private void reponse(Player p, boolean valide, Map<String, String> v) {
         if (!valide) {
             plugin.dialogues().fermer(p);
             return;
         }
+        verifier(p, v.getOrDefault("joueur", "").trim(), v.getOrDefault("montant", "").trim(), false);
+    }
+
+    /** Vérifie le joueur et le montant ; en cas d'erreur, le même dialogue revient avec l'erreur. Sinon /pay (confirmé au-dessus du seuil). */
+    private void verifier(Player p, String nom, String texteMontant, boolean joueurChoisi) {
         Textes t = plugin.textes();
         Reglages r = plugin.reglages();
-        String nom = v.getOrDefault("joueur", "").trim();
-        String texteMontant = v.getOrDefault("montant", "").trim();
         if (nom.isEmpty()) {
-            erreur(p, "envoi.erreur-joueur", nom, texteMontant);
+            erreur(p, "envoi.erreur-joueur", nom, texteMontant, joueurChoisi);
             return;
         }
         Player enLigne = Bukkit.getPlayerExact(nom);
         OfflinePlayer cible = enLigne != null ? enLigne : Bukkit.getOfflinePlayerIfCached(nom);
         if (cible == null || cible.getName() == null || (!cible.isOnline() && !cible.hasPlayedBefore())) {
-            erreur(p, "envoi.erreur-inconnu", nom, texteMontant);
+            erreur(p, "envoi.erreur-inconnu", nom, texteMontant, joueurChoisi);
             return;
         }
         if (cible.getUniqueId().equals(p.getUniqueId())) {
-            erreur(p, "envoi.erreur-soi-meme", nom, texteMontant);
+            erreur(p, "envoi.erreur-soi-meme", nom, texteMontant, joueurChoisi);
             return;
         }
         BigDecimal montant = Montants.lire(texteMontant, r.maximum);
         if (montant == null) {
-            erreur(p, "envoi.erreur-montant", nom, texteMontant);
+            erreur(p, "envoi.erreur-montant", nom, texteMontant, joueurChoisi);
             return;
         }
         if (plugin.economie() != null && plugin.economie().getBalance(p) < montant.doubleValue()) {
-            erreur(p, "envoi.erreur-fonds", nom, texteMontant);
+            erreur(p, "envoi.erreur-fonds", nom, texteMontant, joueurChoisi);
             return;
         }
         String commande = "pay " + cible.getName() + " " + Montants.brut(montant);
@@ -195,9 +219,14 @@ final class Envoi implements Listener {
         });
     }
 
-    private void erreur(Player p, String cle, String nom, String montant) {
+    private void erreur(Player p, String cle, String nom, String montant, boolean joueurChoisi) {
         plugin.reglages().sonErreur.jouer(p);
-        ouvrir(p, plugin.textes().texte(cle, "joueur", nom), nom, montant);
+        String texte = plugin.textes().texte(cle, "joueur", nom);
+        if (joueurChoisi) {
+            ouvrirMontant(p, nom, texte, montant);
+        } else {
+            ouvrir(p, texte, nom, montant);
+        }
     }
 
     private List<String> lignes(String cle, String... remplacements) {

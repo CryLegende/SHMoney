@@ -170,6 +170,25 @@ final class Base {
         return out;
     }
 
+    /** Les joueurs à qui ce joueur a envoyé de l'argent (détail des lignes d'envoi), du plus récent au plus ancien : {nom, quand}. */
+    List<Object[]> destinataires(UUID joueur, String quelle, int nombre, long depuis) throws SQLException {
+        List<Object[]> out = new ArrayList<>();
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("SELECT detail, MAX(fin) m FROM " + lignes
+                     + " WHERE joueur = ? AND source = ? AND montant < 0 AND detail <> '' AND fin >= ? GROUP BY detail ORDER BY m DESC LIMIT ?")) {
+            ps.setString(1, joueur.toString());
+            ps.setString(2, quelle);
+            ps.setLong(3, depuis);
+            ps.setInt(4, nombre);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(new Object[]{rs.getString(1), rs.getLong(2)});
+                }
+            }
+        }
+        return out;
+    }
+
     /** Totaux d'un joueur par source (null = tout le serveur) : jour 0 = aujourd'hui, 1 = 7 jours, 2 = 30 jours. */
     Map<String, Totaux> totaux(UUID joueur, LocalDate aujourdhui, int jours) throws SQLException {
         Map<String, Totaux> out = new HashMap<>();
