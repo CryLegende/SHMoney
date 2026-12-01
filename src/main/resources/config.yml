@@ -70,6 +70,9 @@ envoi:
   commandes:
     - pay
     - epay
+  # Commande d'envoi lancée par le menu (pseudo choisi, montant écrit) et proposée dans le chat aux clients sans
+  # dialogue, sans le /.
+  commande-du-menu: pay
 
 dialogues:
   # Envoyer de l'argent depuis le menu par un dialogue (clients 1.21.6 et plus). Sinon, la commande à taper dans le chat.

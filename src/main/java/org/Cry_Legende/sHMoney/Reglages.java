@@ -38,6 +38,7 @@ final class Reglages {
     final BigDecimal maximum;
     final Set<String> commandesEnvoi;
     final String motConfirmer;
+    final String commandeMenu;
 
     final boolean dialoguesActifs;
     final int protocoleMin;
@@ -78,6 +79,8 @@ final class Reglages {
         }
         commandesEnvoi = cmds;
         motConfirmer = c.getString("envoi.mot-confirmer", "confirmer").toLowerCase(Locale.ROOT);
+        String menu = c.getString("envoi.commande-du-menu", "pay").trim();
+        commandeMenu = menu.startsWith("/") ? menu.substring(1) : menu.isEmpty() ? "pay" : menu;
 
         dialoguesActifs = c.getBoolean("dialogues.actif", true);
         protocoleMin = c.getInt("dialogues.min-protocol", 771);

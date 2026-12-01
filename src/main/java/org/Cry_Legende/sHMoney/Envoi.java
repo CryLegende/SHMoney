@@ -101,7 +101,7 @@ final class Envoi implements Listener {
         Textes t = plugin.textes();
         if (!plugin.dialogues().possible(p)) {
             p.closeInventory();
-            p.sendMessage(t.chat(t.texte("envoi.sans-dialogue")).clickEvent(ClickEvent.suggestCommand("/pay ")));
+            p.sendMessage(t.chat(t.texte("envoi.sans-dialogue")).clickEvent(ClickEvent.suggestCommand("/" + plugin.reglages().commandeMenu + " ")));
             return;
         }
         p.closeInventory();
@@ -117,7 +117,7 @@ final class Envoi implements Listener {
         Textes t = plugin.textes();
         if (!plugin.dialogues().possible(p)) {
             p.closeInventory();
-            p.sendMessage(t.chat(t.texte("envoi.sans-dialogue-joueur", "joueur", nom)).clickEvent(ClickEvent.suggestCommand("/pay " + nom + " ")));
+            p.sendMessage(t.chat(t.texte("envoi.sans-dialogue-joueur", "joueur", nom)).clickEvent(ClickEvent.suggestCommand("/" + plugin.reglages().commandeMenu + " " + nom + " ")));
             return;
         }
         p.closeInventory();
@@ -168,7 +168,7 @@ final class Envoi implements Listener {
             erreur(p, "envoi.erreur-fonds", nom, texteMontant, joueurChoisi);
             return;
         }
-        String commande = "pay " + cible.getName() + " " + Montants.brut(montant);
+        String commande = r.commandeMenu + " " + cible.getName() + " " + Montants.brut(montant);
         if (!aConfirmer(montant)) {
             plugin.dialogues().fermer(p);
             p.performCommand(commande);

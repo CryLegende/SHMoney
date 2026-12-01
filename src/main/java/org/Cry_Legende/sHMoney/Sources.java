@@ -21,6 +21,9 @@ import java.util.HashSet;
  */
 final class Sources {
 
+    /** Sections de sources.yml dont les entrées sont celles du serveur : les exemples du jar n'y sont jamais ajoutés. */
+    static final String[] CONTENUS = {"sources", "regles", "regles-par-classe"};
+
     record Source(String id, String nom, String icone, boolean detailMenu) {
         /** L'icône en matière (papier si elle n'existe pas) ; seulement avec le serveur lancé. */
         Material materiau() {

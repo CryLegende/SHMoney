@@ -87,10 +87,16 @@ admin:
   journal-titre: "&7&l« &e&lSH &8&l» &7Journal de &e{joueur} &8({nombre} lignes, la plus récente en bas)"
   journal-entree: "&8{quand} &a+{montant} &7{source}{detail}{nombre} &8→ {solde}"
   journal-sortie: "&8{quand} &c-{montant} &7{source}{detail}{nombre} &8→ {solde}"
+  # Ajoutés à {detail} et {nombre} de journal-entree et journal-sortie quand la ligne en a.
+  journal-detail: " ({detail})"
+  journal-nombre: " ×{nombre}"
   journal-total: "&7  {source} &8sur 30 jours &a+{entrees} &c-{sorties}"
   bilan-titre: "&7&l« &e&lSH &8&l» &7Argent du serveur sur &e{jours} jours&7, par source"
   bilan-ligne: "&7  {source} &a+{entrees} &c-{sorties} &8= &f{net} &8({nombre} mouvements)"
   bilan-total: "&7  Total &a+{entrees} &c-{sorties} &8= &f{net}"
   statut: "&7&l« &e&lSH &8&l» &7{mouvements} mouvements notés depuis le démarrage, &e{cout} µs &7chacun en moyenne ({recents} depuis le statut précédent, &e{cout-recents} µs&7). EssentialsX branché {essentials}, coffres {coffres}. File {attente}, dernière écriture il y a {ecriture} s, erreur {erreur}. Plugins sans règle {sans-regle}."
+  # {essentials} et {coffres} de statut.
+  oui: "oui"
+  non: "non"
   reload-ok: "&7&l« &a&lSH &8&l» &7Fichiers rechargés."
   reload-erreur: "&7&l« &c&lSH &8&l» &7Rien n'a changé, &e{fichier} &7est invalide. &8{erreur}"

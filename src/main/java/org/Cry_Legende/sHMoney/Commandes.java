@@ -120,8 +120,8 @@ final class Commandes implements CommandExecutor, TabCompleter {
                                 "quand", t.quand(l.fin(), plugin.reglages().fuseau),
                                 "montant", Montants.nombre(Math.abs(l.montant())),
                                 "source", sources.get(l.source()).nom(),
-                                "detail", l.detail().isEmpty() ? "" : " (" + l.detail() + ")",
-                                "nombre", l.nombre() > 1 ? " ×" + l.nombre() : "",
+                                "detail", l.detail().isEmpty() ? "" : t.texte("admin.journal-detail", "detail", l.detail()),
+                                "nombre", l.nombre() > 1 ? t.texte("admin.journal-nombre", "nombre", String.valueOf(l.nombre())) : "",
                                 "solde", Montants.nombre(l.solde()));
                     }
                     for (Map.Entry<String, Base.Totaux> e2 : i.totaux().entrySet()) {
@@ -164,10 +164,13 @@ final class Commandes implements CommandExecutor, TabCompleter {
 
     private void statut(CommandSender s) {
         String[] e = plugin.journal().etat();
-        plugin.textes().envoyer(s, "admin.statut", "mouvements", e[0], "cout", e[1], "sans-regle", e[2], "attente", e[3],
+        Textes t = plugin.textes();
+        String oui = t.texte("admin.oui");
+        String non = t.texte("admin.non");
+        t.envoyer(s, "admin.statut", "mouvements", e[0], "cout", e[1], "sans-regle", e[2], "attente", e[3],
                 "recents", e[6], "cout-recents", e[7],
                 "ecriture", e[4], "erreur", e[5].isEmpty() ? "-" : e[5],
-                "essentials", plugin.essentialsBranche() ? "oui" : "non", "coffres", plugin.coffresDisponibles() ? "oui" : "non");
+                "essentials", plugin.essentialsBranche() ? oui : non, "coffres", plugin.coffresDisponibles() ? oui : non);
     }
 
     private static int entier(String s, int defaut) {

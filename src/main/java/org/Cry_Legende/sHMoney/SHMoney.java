@@ -21,8 +21,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,11 +57,11 @@ public final class SHMoney extends JavaPlugin implements Listener {
         YamlConfiguration config;
         YamlConfiguration menusYaml;
         try {
-            config = lire("config.yml");
+            config = charger("config.yml");
             reglages = Reglages.lire(config);
-            textes = new Textes(lireAvecDefauts("messages.yml"));
+            textes = new Textes(charger("messages.yml"));
             menusYaml = lire("menus.yml");
-            sources = Sources.lire(lire("sources.yml"));
+            sources = Sources.lire(charger("sources.yml", Sources.CONTENUS));
             sources.verifierIcones();
         } catch (RuntimeException e) {
             getLogger().severe("Configuration invalide, plugin désactivé. " + e.getMessage());
@@ -188,13 +186,13 @@ public final class SHMoney extends JavaPlugin implements Listener {
     void recharger(CommandSender sender) {
         String fichier = "config.yml";
         try {
-            Reglages r = Reglages.lire(lire("config.yml"));
+            Reglages r = Reglages.lire(charger("config.yml"));
             fichier = "messages.yml";
-            Textes t = new Textes(lireAvecDefauts("messages.yml"));
+            Textes t = new Textes(charger("messages.yml"));
             fichier = "menus.yml";
             YamlConfiguration m = lire("menus.yml");
             fichier = "sources.yml";
-            Sources s = Sources.lire(lire("sources.yml"));
+            Sources s = Sources.lire(charger("sources.yml", Sources.CONTENUS));
             s.verifierIcones();
             reglages = r;
             textes = t;
@@ -221,15 +219,17 @@ public final class SHMoney extends JavaPlugin implements Listener {
         return y;
     }
 
-    /** Fichier du serveur avec celui du jar en valeurs par défaut (clé absente = texte du jar). */
-    private YamlConfiguration lireAvecDefauts(String nom) {
-        YamlConfiguration y = lire(nom);
-        try (InputStreamReader r = new InputStreamReader(Objects.requireNonNull(getResource(nom)), StandardCharsets.UTF_8)) {
-            y.setDefaults(YamlConfiguration.loadConfiguration(r));
-        } catch (IOException e) {
-            throw new IllegalArgumentException(nom + " du jar illisible : " + e.getMessage(), e);
+    /**
+     * Fichier de réglages : créé depuis le jar s'il manque, complété des options nouvelles du jar, avec les valeurs du jar
+     * par défaut (clé absente = valeur du jar).
+     */
+    private YamlConfiguration charger(String nom, String... contenus) {
+        try {
+            return FichierConfig.charger(this, nom, contenus);
+        } catch (IOException | InvalidConfigurationException e) {
+            Throwable c = e instanceof InvalidConfigurationException && e.getCause() != null ? e.getCause() : e;
+            throw new IllegalArgumentException(nom + " illisible : " + c.getMessage(), e);
         }
-        return y;
     }
 
     /** Un premier chargement à chaud ne déclare pas les permissions de plugin.yml : elles le sont ici. */
