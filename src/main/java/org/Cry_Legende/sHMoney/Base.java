@@ -53,6 +53,7 @@ final class Base {
     private final HikariDataSource source;
     private final String lignes;
     private final String totaux;
+    private final String absences;
 
     Base(ConfigurationSection c) {
         String prefixe = c.getString("prefixe", "shmoney_");
@@ -61,6 +62,7 @@ final class Base {
         }
         this.lignes = "`" + prefixe + "lignes`";
         this.totaux = "`" + prefixe + "totaux`";
+        this.absences = "`" + prefixe + "absences`";
         HikariConfig h = new HikariConfig();
         h.setDriverClassName("org.mariadb.jdbc.Driver");
         h.setJdbcUrl("jdbc:mariadb://" + c.getString("hote", "localhost") + ":" + c.getInt("port", 3306) + "/"
@@ -97,6 +99,13 @@ final class Base {
                     + "nombre INT NOT NULL DEFAULT 0,"
                     + "PRIMARY KEY (joueur, jour, source),"
                     + "KEY jour (jour))" + TABLE);
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS " + absences + " ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                    + "joueur CHAR(36) NOT NULL,"
+                    + "de VARCHAR(16) NOT NULL,"
+                    + "montant DECIMAL(20,2) NOT NULL,"
+                    + "quand BIGINT NOT NULL,"
+                    + "KEY joueur (joueur))" + TABLE);
         }
     }
 
@@ -184,6 +193,53 @@ final class Base {
                 while (rs.next()) {
                     out.add(new Object[]{rs.getString(1), rs.getLong(2)});
                 }
+            }
+        }
+        return out;
+    }
+
+    /** Un envoi reçu par un joueur hors ligne, montré à sa prochaine connexion. */
+    void noterAbsence(UUID joueur, String de, double montant, long quand) throws SQLException {
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("INSERT INTO " + absences + " (joueur, de, montant, quand) VALUES (?, ?, ?, ?)")) {
+            ps.setString(1, joueur.toString());
+            ps.setString(2, de);
+            ps.setBigDecimal(3, BigDecimal.valueOf(montant));
+            ps.setLong(4, quand);
+            ps.executeUpdate();
+        }
+    }
+
+    /** Les envois reçus hors ligne par ce joueur, du plus ancien au plus récent, retirés de la table : { de, montant }. */
+    List<Object[]> prendreAbsences(UUID joueur) throws SQLException {
+        List<Object[]> out = new ArrayList<>();
+        try (Connection co = source.getConnection()) {
+            co.setAutoCommit(false);
+            try {
+                List<Long> ids = new ArrayList<>();
+                try (PreparedStatement ps = co.prepareStatement("SELECT id, de, montant FROM " + absences
+                        + " WHERE joueur = ? ORDER BY id FOR UPDATE")) {
+                    ps.setString(1, joueur.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            ids.add(rs.getLong(1));
+                            out.add(new Object[]{rs.getString(2), rs.getBigDecimal(3).doubleValue()});
+                        }
+                    }
+                }
+                if (!ids.isEmpty()) {
+                    try (PreparedStatement ps = co.prepareStatement("DELETE FROM " + absences + " WHERE joueur = ? AND id <= ?")) {
+                        ps.setString(1, joueur.toString());
+                        ps.setLong(2, ids.get(ids.size() - 1));
+                        ps.executeUpdate();
+                    }
+                }
+                co.commit();
+            } catch (SQLException e) {
+                co.rollback();
+                throw e;
+            } finally {
+                co.setAutoCommit(true);
             }
         }
         return out;

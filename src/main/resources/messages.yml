@@ -9,6 +9,14 @@ solde:
   inconnu: "&7&l« &c&lSH &8&l» &7Aucun joueur nommé &e{joueur}&7."
 
 envoi:
+  # /pay à un joueur hors ligne : il le voit à sa prochaine connexion. {joueur}
+  hors-ligne: "&7&l« &a&lSH &8&l» &7Hors ligne, &e{joueur} &7le verra à sa connexion."
+  # À la connexion, l'argent reçu par /pay pendant l'absence : le titre, puis une ligne par joueur ({joueur} {montant}),
+  # au-delà de 8 joueurs le reste sur une ligne ({nombre} {montant}).
+  absence:
+    titre: "&7&l« &a&lSH &8&l» &aEnvois reçus &8• &7pendant votre absence"
+    ligne: "&8 • &a+{montant} SHCoins &7(/money) &8• &7de &a{joueur}"
+    autres: "&8 • &a+{montant} SHCoins &7(/money) &8• &7de {nombre} autres joueurs"
   # Au-dessus de envoi.confirmation-au-dessus. {commande} = la commande avec le mot de confirmation.
   confirmer: "&7&l« &6&lSH &8&l» &7Envoyer &a{montant} SHCoins &7à &e{joueur} &7? Cliquez sur Confirmer ou tapez &e{commande}&7."
   bouton-confirmer: "&a&l[Confirmer]"

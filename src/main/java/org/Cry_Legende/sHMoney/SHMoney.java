@@ -11,6 +11,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.event.server.PluginEnableEvent;
@@ -23,6 +24,7 @@ import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.logging.Level;
@@ -161,6 +163,45 @@ public final class SHMoney extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void commande(PlayerCommandPreprocessEvent e) {
         attribution.commande(e.getPlayer().getUniqueId(), e.getMessage());
+    }
+
+    /** Joueurs nommés un par un dans l'avis des envois reçus hors ligne ; les suivants tiennent sur une ligne. */
+    private static final int ABSENCE_LIGNES = 8;
+
+    /** À la connexion : l'argent envoyé par /pay pendant l'absence du joueur, un joueur par ligne, après les messages d'arrivée. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void arrivee(PlayerJoinEvent e) {
+        org.bukkit.entity.Player p = e.getPlayer();
+        journal.absences(p.getUniqueId()).thenAccept(recus -> {
+            if (recus.isEmpty()) {
+                return;
+            }
+            LinkedHashMap<String, Double> parJoueur = new LinkedHashMap<>();
+            for (Object[] r : recus) {
+                parJoueur.merge((String) r[0], (Double) r[1], Double::sum);
+            }
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (!p.isOnline()) {
+                    return;
+                }
+                Textes t = textes;
+                t.envoyer(p, "envoi.absence.titre");
+                int n = 0;
+                double reste = 0;
+                int autres = 0;
+                for (var x : parJoueur.entrySet()) {
+                    if (n++ < ABSENCE_LIGNES || parJoueur.size() == ABSENCE_LIGNES + 1) {
+                        t.envoyer(p, "envoi.absence.ligne", "joueur", x.getKey(), "montant", Montants.nombre(x.getValue()));
+                    } else {
+                        reste += x.getValue();
+                        autres++;
+                    }
+                }
+                if (autres > 0) {
+                    t.envoyer(p, "envoi.absence.autres", "nombre", String.valueOf(autres), "montant", Montants.nombre(reste));
+                }
+            }, 60L);
+        });
     }
 
     @EventHandler

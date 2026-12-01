@@ -352,7 +352,7 @@ envoyer:
     nom: "&e{joueur}"
     lore:
       - "[si:en-ligne]&aEn ligne"
-      - "[sinon:en-ligne]&7Hors ligne"
+      - "[sinon:en-ligne]&7Hors ligne, prévenu à sa connexion"
       - "[si:recent]&7Vous lui avez déjà envoyé de l'argent."
       - ""
       - "&7&o(( Cliquez pour choisir le montant ))"

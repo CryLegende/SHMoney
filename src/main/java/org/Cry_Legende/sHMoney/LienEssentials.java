@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHMoney;
 
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
@@ -146,6 +147,11 @@ final class LienEssentials implements Listener {
                 Journal.Mouvement m = envois.remove(u);
                 if (m != null && System.currentTimeMillis() - m.quand < 2000) {
                     m.detail = payeur.getName();
+                }
+                // Destinataire hors ligne : prévenu à sa prochaine connexion, celui qui envoie le sait
+                if (Bukkit.getPlayer(u) == null && appeler(e, "getAmount") instanceof BigDecimal montant && montant.signum() > 0) {
+                    plugin.journal().absence(u, payeur.getName(), montant.doubleValue());
+                    plugin.textes().envoyer(payeur, "envoi.hors-ligne", "joueur", nomCible);
                 }
             }
         } catch (Throwable t) {

@@ -114,7 +114,11 @@ final class Montants {
 
     /** Montant affiché : « 12 345 678 », « 30,4 », « -300 ». */
     static String nombre(double valeur) {
-        BigDecimal d = BigDecimal.valueOf(valeur).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros();
+        // « 1 500 » ou « 2 500,50 » (deux décimales dès qu'il y en a, comme EssentialsX)
+        BigDecimal d = BigDecimal.valueOf(valeur).setScale(2, RoundingMode.HALF_UP);
+        if (d.remainder(BigDecimal.ONE).signum() == 0) {
+            d = d.setScale(0, RoundingMode.UNNECESSARY);
+        }
         String brut = d.toPlainString();
         String entier = brut;
         String decimales = "";

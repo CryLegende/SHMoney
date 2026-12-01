@@ -72,7 +72,8 @@ class MontantsTest {
     @Test
     void affichage() {
         assertEquals("12 345 678", Montants.nombre(12345678));
-        assertEquals("30,4", Montants.nombre(30.4));
+        assertEquals("30,40", Montants.nombre(30.4));
+        assertEquals("2 500,50", Montants.nombre(2500.5));
         assertEquals("-300", Montants.nombre(-300));
         assertEquals("1 000", Montants.nombre(1000));
         assertEquals("0", Montants.nombre(0));

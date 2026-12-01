@@ -269,6 +269,41 @@ final class Journal {
         }, fil);
     }
 
+    /** Un /pay reçu par un joueur hors ligne : gardé en base pour sa prochaine connexion. */
+    void absence(UUID joueur, String de, double montant) {
+        long quand = System.currentTimeMillis();
+        if (fil.isShutdown()) {
+            return;
+        }
+        fil.execute(() -> garder(() -> {
+            Base b = base;
+            if (b == null) {
+                return;
+            }
+            try {
+                b.noterAbsence(joueur, de, montant, quand);
+            } catch (SQLException e) {
+                plugin.getLogger().warning("Envoi hors ligne de " + de + " non gardé pour sa connexion : " + e.getMessage());
+            }
+        }));
+    }
+
+    /** Les envois reçus pendant l'absence du joueur (retirés de la base) : { de, montant }. */
+    CompletableFuture<List<Object[]>> absences(UUID joueur) {
+        return CompletableFuture.supplyAsync(() -> {
+            Base b = base;
+            if (b == null) {
+                return List.<Object[]>of();
+            }
+            try {
+                return b.prendreAbsences(joueur);
+            } catch (SQLException e) {
+                plugin.getLogger().warning("Envois reçus hors ligne illisibles : " + e.getMessage());
+                return List.<Object[]>of();
+            }
+        }, fil);
+    }
+
     /** Les derniers joueurs à qui ce joueur a envoyé de l'argent (30 jours), du plus récent au plus ancien, sans doublon. */
     CompletableFuture<List<String>> destinataires(UUID joueur, String source, int nombre) {
         return CompletableFuture.supplyAsync(() -> {
