@@ -23,7 +23,9 @@ class SourcesTest {
         Sources s = Sources.lire(fichier("sources.yml"));
         assertEquals("boutique", s.source("ShopGUIPlus", null));
         assertEquals("boutique", s.source("shopguiplus", null), "la casse des noms ne compte pas");
-        assertEquals("baton", s.source("WildTools", null));
+        assertEquals("boutique", s.source("SHShop", List.of("org.Cry_Legende.sHShop.boutique.Ventes")));
+        assertEquals("baton", s.source("SHShop", List.of("org.Cry_Legende.sHShop.boutique.Economie",
+                "org.Cry_Legende.sHShop.batons.Batons")));
         assertEquals("coffres", s.source("SHCoffres", null));
         assertEquals("banque", s.source("SuperiorSkyblock2", List.of(
                 "com.bgsoftware.superiorskyblock.external.economy.EconomyProvider_Vault",

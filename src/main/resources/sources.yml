@@ -107,7 +107,7 @@ regles:
   ShopGUIPlus: boutique
   SHSellMenu: boutique
   SHSell: boutique
-  WildTools: baton
+  SHShop: boutique
   SHCoffres: coffres
   SHAuctions: hdv
   ChestShop: shops
@@ -145,6 +145,9 @@ regles:
   DeluxeMenus: menus
 
 regles-par-classe:
+  - plugin: SHShop
+    classe: org.Cry_Legende.sHShop.batons
+    source: baton
   - plugin: SHTweaks
     classe: org.Cry_Legende.sHTweaks.modules.MobMoney
     source: mobs
