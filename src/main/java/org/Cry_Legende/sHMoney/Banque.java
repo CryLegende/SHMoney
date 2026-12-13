@@ -98,6 +98,9 @@ final class Banque {
     private final RegroupementBanque regroupement;
     private long derniereAlerte;
     private long recusAvant;
+    /** Début de l'écoute et repère posé en base : lus et écrits sur le fil du journal (debutEcoute aussi avant). */
+    private volatile long debutEcoute;
+    private boolean debutEnBase;
     private long nanosAvant;
 
     Banque(SHMoney plugin, Base base, ScheduledExecutorService fil) {
@@ -163,6 +166,10 @@ final class Banque {
             regroupement.toutFermer();
         }
         if (regroupement.vide()) {
+            return;
+        }
+        if (!debutPose()) {
+            // sans le repère de début, la reprise suivante pourrait relire ces mouvements dans SSB2 : rien n'est écrit
             return;
         }
         List<RegroupementBanque.Ligne> a = new ArrayList<>(regroupement.aInserer());
@@ -250,6 +257,37 @@ final class Banque {
             }
             return new Vue(page, toutes.size() > debut + nombre, bilan, horsLigne);
         }, fil);
+    }
+
+    /**
+     * Retient le début de l'écoute (à appeler avant de brancher l'écouteur) : posé en base sur le fil du journal avant
+     * toute écriture d'un mouvement, pour que la reprise de l'ancien historique ne relise jamais ce qui a été écrit en
+     * direct. Base injoignable : réessayé avant chaque écriture, qui attend.
+     */
+    void debutEcoute(long debut) {
+        this.debutEcoute = debut;
+        fil.execute(() -> garder(this::debutPose));
+    }
+
+    /** Sur le fil du journal : vrai une fois le repère de début en base. */
+    private boolean debutPose() {
+        if (debutEnBase) {
+            return true;
+        }
+        if (debutEcoute <= 0) {
+            return false;
+        }
+        try {
+            base.poserRepereSiAbsent(REPERE_DEBUT, debutEcoute);
+            debutEnBase = true;
+        } catch (SQLException e) {
+            long maintenant = System.currentTimeMillis();
+            if (maintenant - derniereAlerte > 60_000) {
+                derniereAlerte = maintenant;
+                plugin.getLogger().warning("Banque : repère de début non écrit, l'historique attend (" + e.getMessage() + ").");
+            }
+        }
+        return debutEnBase;
     }
 
     /**

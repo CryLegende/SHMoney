@@ -148,6 +148,7 @@ public final class SHMoney extends JavaPlugin implements Listener {
             return;
         }
         long debut = System.currentTimeMillis();
+        banque.debutEcoute(debut);
         banqueBranchee = LienIle.brancher(this, banque);
         banque.branchee(banqueBranchee);
         if (banqueBranchee) {
