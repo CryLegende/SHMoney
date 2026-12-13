@@ -113,7 +113,6 @@ regles:
   ChestShop: shops
   TradeSystem: echange
   SuperiorSkyblock2: ile
-  MoneyFromMobs: mobs
   SHAFKTime: afk
   SHPieces: pieces
   QuestCreator: quetes
@@ -146,6 +145,9 @@ regles:
   DeluxeMenus: menus
 
 regles-par-classe:
+  - plugin: SHTweaks
+    classe: org.Cry_Legende.sHTweaks.modules.MobMoney
+    source: mobs
   - plugin: SuperiorSkyblock2
     classe: com.bgsoftware.superiorskyblock.island.bank
     source: banque
