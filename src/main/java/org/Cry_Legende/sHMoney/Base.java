@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,13 +21,15 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Les deux tables MariaDB, lues et écrites seulement par le fil du journal.
+ * Les tables MariaDB, lues et écrites seulement par le fil du journal.
  *
  * <ul>
+ *     <li>{@code banque} : les dépôts et retraits des banques d'île, par joueur ou une ligne par jour pour une source
+ *     automatique ; {@code reperes} : les dates retenues une fois pour toutes (reprise de l'ancien historique).</li>
  *     <li>{@code lignes} : les mouvements d'argent d'un joueur, ceux d'une même source réunis s'ils se suivent de près.</li>
  *     <li>{@code totaux} : par joueur, par jour et par source, ce qui est entré et sorti.</li>
  * </ul>
- * Les deux tables ont la même collation, posée à la création (une base peut avoir une autre collation par défaut).
+ * Toutes les tables ont la même collation, posée à la création (une base peut avoir une autre collation par défaut).
  */
 final class Base {
 
@@ -54,6 +57,8 @@ final class Base {
     private final String lignes;
     private final String totaux;
     private final String absences;
+    private final String banque;
+    private final String reperes;
 
     Base(ConfigurationSection c) {
         String prefixe = c.getString("prefixe", "shmoney_");
@@ -63,6 +68,8 @@ final class Base {
         this.lignes = "`" + prefixe + "lignes`";
         this.totaux = "`" + prefixe + "totaux`";
         this.absences = "`" + prefixe + "absences`";
+        this.banque = "`" + prefixe + "banque`";
+        this.reperes = "`" + prefixe + "reperes`";
         HikariConfig h = new HikariConfig();
         h.setDriverClassName("org.mariadb.jdbc.Driver");
         h.setJdbcUrl("jdbc:mariadb://" + c.getString("hote", "localhost") + ":" + c.getInt("port", 3306) + "/"
@@ -106,7 +113,175 @@ final class Base {
                     + "montant DECIMAL(20,2) NOT NULL,"
                     + "quand BIGINT NOT NULL,"
                     + "KEY joueur (joueur))" + TABLE);
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS " + banque + " ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                    + "ile CHAR(36) NOT NULL,"
+                    + "debut BIGINT NOT NULL,"
+                    + "fin BIGINT NOT NULL,"
+                    + "source VARCHAR(32) NOT NULL,"
+                    + "joueur CHAR(36) NULL,"
+                    + "entree TINYINT(1) NOT NULL,"
+                    + "montant DECIMAL(20,2) NOT NULL,"
+                    + "nombre INT NOT NULL,"
+                    + "groupe VARCHAR(100) NULL,"
+                    + "UNIQUE KEY groupe (groupe),"
+                    + "KEY ile_fin (ile, fin),"
+                    + "KEY fin (fin))" + TABLE);
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS " + reperes + " ("
+                    + "nom VARCHAR(64) NOT NULL PRIMARY KEY,"
+                    + "valeur BIGINT NOT NULL)" + TABLE);
         }
+    }
+
+    // ------------------------------------------------------------------ banque d'île
+
+    /**
+     * Écrit des lignes de banque en une transaction : les lignes par joueur sont insérées, les morceaux d'une ligne du jour
+     * (même groupe) s'ajoutent à elle. Avec un repère, il est posé dans la même transaction.
+     */
+    void ecrireBanque(Collection<RegroupementBanque.Ligne> lignesBanque, String repere, long valeurRepere) throws SQLException {
+        try (Connection co = source.getConnection()) {
+            co.setAutoCommit(false);
+            try {
+                if (!lignesBanque.isEmpty()) {
+                    try (PreparedStatement ps = co.prepareStatement("INSERT INTO " + banque
+                            + " (ile, debut, fin, source, joueur, entree, montant, nombre, groupe) VALUES (?,?,?,?,?,?,?,?,?)"
+                            + " ON DUPLICATE KEY UPDATE debut = LEAST(debut, VALUES(debut)), fin = GREATEST(fin, VALUES(fin)),"
+                            + " montant = montant + VALUES(montant), nombre = nombre + VALUES(nombre)")) {
+                        int n = 0;
+                        for (RegroupementBanque.Ligne l : lignesBanque) {
+                            ps.setString(1, l.ile.toString());
+                            ps.setLong(2, l.debut);
+                            ps.setLong(3, l.fin);
+                            ps.setString(4, l.source.length() > 32 ? l.source.substring(0, 32) : l.source);
+                            ps.setString(5, l.joueur == null ? null : l.joueur.toString());
+                            ps.setBoolean(6, l.entree);
+                            ps.setBigDecimal(7, BigDecimal.valueOf(l.montant).setScale(2, java.math.RoundingMode.HALF_UP));
+                            ps.setInt(8, l.nombre);
+                            ps.setString(9, l.groupe);
+                            ps.addBatch();
+                            if (++n % 2000 == 0) {
+                                ps.executeBatch();
+                            }
+                        }
+                        ps.executeBatch();
+                    }
+                }
+                if (repere != null) {
+                    try (PreparedStatement ps = co.prepareStatement("INSERT INTO " + reperes + " (nom, valeur) VALUES (?, ?)"
+                            + " ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)")) {
+                        ps.setString(1, repere);
+                        ps.setLong(2, valeurRepere);
+                        ps.executeUpdate();
+                    }
+                }
+                co.commit();
+            } catch (SQLException e) {
+                co.rollback();
+                throw e;
+            } finally {
+                co.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
+     * Les lignes de la banque d'une île, plus récentes d'abord ; filtre 1 = par joueur (membres, casino, staff),
+     * 2 = automatiques (une ligne par jour), 0 = tout.
+     */
+    List<RegroupementBanque.Lue> lignesBanque(UUID ile, int filtre, int nombre, long depuis) throws SQLException {
+        String quoi = filtre == 1 ? " AND groupe IS NULL" : filtre == 2 ? " AND groupe IS NOT NULL" : "";
+        List<RegroupementBanque.Lue> out = new ArrayList<>();
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("SELECT debut, fin, source, joueur, entree, montant, nombre, groupe FROM "
+                     + banque + " WHERE ile = ? AND fin >= ?" + quoi + " ORDER BY fin DESC LIMIT ?")) {
+            ps.setString(1, ile.toString());
+            ps.setLong(2, depuis);
+            ps.setInt(3, nombre);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String j = rs.getString(4);
+                    out.add(new RegroupementBanque.Lue(rs.getLong(1), rs.getLong(2), rs.getString(3),
+                            j == null ? null : UUID.fromString(j), rs.getBoolean(5), rs.getBigDecimal(6).doubleValue(),
+                            rs.getInt(7), rs.getString(8)));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Les montants de la banque d'une île depuis « depuis », pour son bilan : {source, entrée, fin, montant}. */
+    List<RegroupementBanque.Lue> montantsBanque(UUID ile, long depuis) throws SQLException {
+        List<RegroupementBanque.Lue> out = new ArrayList<>();
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("SELECT source, entree, fin, montant FROM " + banque
+                     + " WHERE ile = ? AND fin >= ?")) {
+            ps.setString(1, ile.toString());
+            ps.setLong(2, depuis);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    long fin = rs.getLong(3);
+                    out.add(new RegroupementBanque.Lue(fin, fin, rs.getString(1), null, rs.getBoolean(2),
+                            rs.getBigDecimal(4).doubleValue(), 0, null));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Ce qui est entré dans chaque banque depuis « depuis », par île et par source. */
+    Map<UUID, Map<String, Double>> entreesBanque(long depuis) throws SQLException {
+        Map<UUID, Map<String, Double>> out = new HashMap<>();
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("SELECT ile, source, SUM(montant) FROM " + banque
+                     + " WHERE fin >= ? AND entree = 1 GROUP BY ile, source")) {
+            ps.setLong(1, depuis);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.computeIfAbsent(UUID.fromString(rs.getString(1)), k -> new HashMap<>())
+                            .put(rs.getString(2), rs.getBigDecimal(3).doubleValue());
+                }
+            }
+        }
+        return out;
+    }
+
+    /** La valeur d'un repère, ou null s'il n'est pas posé. */
+    Long repere(String nom) throws SQLException {
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("SELECT valeur FROM " + reperes + " WHERE nom = ?")) {
+            ps.setString(1, nom);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : null;
+            }
+        }
+    }
+
+    /** Pose un repère s'il ne l'est pas encore ; rend sa valeur (l'ancienne s'il l'était). */
+    long poserRepereSiAbsent(String nom, long valeur) throws SQLException {
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("INSERT IGNORE INTO " + reperes + " (nom, valeur) VALUES (?, ?)")) {
+            ps.setString(1, nom);
+            ps.setLong(2, valeur);
+            ps.executeUpdate();
+        }
+        Long v = repere(nom);
+        return v == null ? valeur : v;
+    }
+
+    /** Efface les lignes de banque trop anciennes, par paquets. */
+    int purgerBanque(long avant) throws SQLException {
+        int n = 0;
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("DELETE FROM " + banque + " WHERE fin < ? LIMIT 5000")) {
+            ps.setLong(1, avant);
+            int k;
+            do {
+                k = ps.executeUpdate();
+                n += k;
+            } while (k == 5000);
+        }
+        return n;
     }
 
     /** Écrit des lignes et ajoute des totaux, en une transaction. */

@@ -107,6 +107,11 @@ final class Journal {
         this.base = base;
     }
 
+    /** Le fil du journal, partagé avec le journal des banques d'île. */
+    ScheduledExecutorService fil() {
+        return fil;
+    }
+
     void demarrer() {
         int ecriture = Math.max(2, plugin.reglages().ecritureSecondes);
         fil.scheduleWithFixedDelay(() -> garder(() -> trier(plugin.reglages().delaiMs)), 1, 1, TimeUnit.SECONDS);

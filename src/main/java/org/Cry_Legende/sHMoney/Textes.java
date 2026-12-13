@@ -107,4 +107,20 @@ final class Textes {
         }
         return texte("temps.date", "date", DATE.format(z), "heure", HEURE.format(z));
     }
+
+    /** Le jour d'une ligne qui réunit une journée : « aujourd'hui de 06:02 à 14:18 », « hier », « le 12/12 ». */
+    String quandJour(long debut, long fin, ZoneId fuseau) {
+        ZonedDateTime d = Instant.ofEpochMilli(debut).atZone(fuseau);
+        ZonedDateTime f = Instant.ofEpochMilli(fin).atZone(fuseau);
+        LocalDate aujourdhui = LocalDate.now(fuseau);
+        if (f.toLocalDate().equals(aujourdhui)) {
+            String a = HEURE.format(d);
+            String b = HEURE.format(f);
+            return a.equals(b) ? texte("temps.jour-aujourdhui-un", "heure", b) : texte("temps.jour-aujourdhui", "debut", a, "fin", b);
+        }
+        if (f.toLocalDate().equals(aujourdhui.minusDays(1))) {
+            return texte("temps.jour-hier");
+        }
+        return texte("temps.jour-date", "date", DATE.format(f));
+    }
 }

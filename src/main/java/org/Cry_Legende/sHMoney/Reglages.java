@@ -44,6 +44,12 @@ final class Reglages {
     final int protocoleMin;
     final boolean aveugler;
 
+    final int banqueGarderJours;
+    final long banqueFusionMs;
+    final Set<String> banqueParJoueur;
+    final Set<String> banqueCommandes;
+    final String banqueMotMoney;
+
     final String palier;
     final String ile;
     final String banque;
@@ -86,6 +92,19 @@ final class Reglages {
         protocoleMin = c.getInt("dialogues.min-protocol", 771);
         aveugler = c.getBoolean("dialogues.aveugler-pendant-dialogues", true);
 
+        banqueGarderJours = Math.max(1, c.getInt("banque.garder-jours", 90));
+        banqueFusionMs = Math.max(0, c.getInt("banque.fusion-minutes", 10)) * 60_000L;
+        banqueParJoueur = Set.copyOf(c.getStringList("banque.par-joueur"));
+        Set<String> commandes = new HashSet<>();
+        for (String s : c.getStringList("banque.commandes")) {
+            String n = commande(s);
+            if (!n.isEmpty()) {
+                commandes.add(n);
+            }
+        }
+        banqueCommandes = Set.copyOf(commandes);
+        banqueMotMoney = c.getString("banque.mot-money", "banque").trim().toLowerCase(Locale.ROOT);
+
         palier = c.getString("menu.palier", "%shcalc_palier_joueur%");
         ile = c.getString("menu.ile", "%superior_island_exists%");
         banque = c.getString("menu.banque", "%superior_island_bank_raw%");
@@ -93,6 +112,15 @@ final class Reglages {
         sonClic = son(c.getConfigurationSection("sons.clic"), "item.book.page_turn", 0.8f, 1f);
         sonOk = son(c.getConfigurationSection("sons.ok"), "entity.experience_orb.pickup", 0.7f, 1.2f);
         sonErreur = son(c.getConfigurationSection("sons.erreur"), "block.note_block.bass", 0.8f, 0.7f);
+    }
+
+    /** Une commande tapée, comparable : sans le /, en minuscules, les espaces en trop retirés. */
+    static String commande(String texte) {
+        String t = texte.trim().toLowerCase(Locale.ROOT);
+        if (t.startsWith("/")) {
+            t = t.substring(1);
+        }
+        return t.replaceAll("\\s+", " ").trim();
     }
 
     static Reglages lire(YamlConfiguration c) {

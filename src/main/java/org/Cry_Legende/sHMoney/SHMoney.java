@@ -38,6 +38,7 @@ public final class SHMoney extends JavaPlugin implements Listener {
     private volatile Sources sources;
     private Base base;
     private Journal journal;
+    private Banque banque;
     private final Attribution attribution = new Attribution();
     private Menus menus;
     private Envoi envoi;
@@ -46,6 +47,9 @@ public final class SHMoney extends JavaPlugin implements Listener {
     private Economy economie;
     private volatile boolean papi;
     private volatile boolean coffres;
+    private volatile boolean ile;
+    private volatile boolean skins;
+    private volatile boolean banqueBranchee;
     private boolean essentials;
 
     @Override
@@ -92,10 +96,13 @@ public final class SHMoney extends JavaPlugin implements Listener {
         attribution.ignorer(reglages.pluginsIgnores);
         journal = new Journal(this, base);
         journal.demarrer();
+        banque = new Banque(this, base, journal.fil());
+        banque.demarrer();
 
         PluginManager pm = getServer().getPluginManager();
         essentials = LienEssentials.brancher(this);
         liens();
+        brancherBanque();
         aveuglement = new DialogBlindness(this, reglages.aveugler);
         dialogues = new Dialogues(this, aveuglement);
         envoi = new Envoi(this);
@@ -122,14 +129,47 @@ public final class SHMoney extends JavaPlugin implements Listener {
         if (coffres) {
             relies.add("SHCoffres");
         }
+        if (skins) {
+            relies.add("SHSkins");
+        }
         getLogger().info((essentials ? "Journal branché sur EssentialsX." : "EssentialsX absent : journal coupé.")
+                + (banqueBranchee ? " Historique des banques d'île branché sur SuperiorSkyblock2."
+                : ile ? " SuperiorSkyblock2 sans l'événement des transactions de banque : historique des banques coupé."
+                : " SuperiorSkyblock2 absent : historique des banques coupé.")
                 + (relies.isEmpty() ? "" : " Relié à " + String.join(", ", relies) + "."));
+    }
+
+    /**
+     * Écoute les banques d'île si SuperiorSkyblock2 a l'événement des transactions, puis reprend l'ancien historique (une
+     * seule fois, hors du fil principal) une fois le serveur lancé.
+     */
+    private void brancherBanque() {
+        if (banqueBranchee || !ile) {
+            return;
+        }
+        long debut = System.currentTimeMillis();
+        banqueBranchee = LienIle.brancher(this, banque);
+        banque.branchee(banqueBranchee);
+        if (banqueBranchee) {
+            Bukkit.getScheduler().runTaskLater(this, () -> banque.reprendre(debut,
+                    (avant, depuis) -> LienIle.anciens(sources, avant, depuis)), 200L);
+        }
     }
 
     @Override
     public void onDisable() {
         if (menus != null) {
             menus.fermerTout();
+        }
+        if (papi) {
+            try {
+                LienPapi.retirer();
+            } catch (LinkageError e) {
+                // PlaceholderAPI déjà parti
+            }
+        }
+        if (banque != null) {
+            banque.arreter();
         }
         if (journal != null) {
             journal.arreter();
@@ -149,6 +189,21 @@ public final class SHMoney extends JavaPlugin implements Listener {
     private void liens() {
         PluginManager pm = getServer().getPluginManager();
         papi = pm.isPluginEnabled("PlaceholderAPI");
+        if (papi && base != null) {
+            try {
+                LienPapi.enregistrer(this);
+            } catch (LinkageError e) {
+                getLogger().warning("PlaceholderAPI sans expansions : placeholders %shmoney_...% absents (" + e + ").");
+            }
+        }
+        boolean i;
+        try {
+            i = LienIle.present(pm);
+        } catch (LinkageError e) {
+            i = false;
+        }
+        ile = i;
+        skins = pm.isPluginEnabled("SHSkins");
         boolean c = false;
         if (pm.isPluginEnabled("SHCoffres")) {
             try {
@@ -163,6 +218,32 @@ public final class SHMoney extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void commande(PlayerCommandPreprocessEvent e) {
         attribution.commande(e.getPlayer().getUniqueId(), e.getMessage());
+    }
+
+    /** /is bank logs et les autres commandes de banque.commandes ouvrent l'historique de la banque de l'île de SHMoney. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void historiqueBanque(PlayerCommandPreprocessEvent e) {
+        java.util.Set<String> commandes = reglages.banqueCommandes;
+        // sans l'écoute des banques (SuperiorSkyblock2 sans son événement), son propre historique reste ouvert
+        if (commandes.isEmpty() || menus == null || !banqueBranchee) {
+            return;
+        }
+        String c = Reglages.commande(e.getMessage());
+        int espace = c.indexOf(' ');
+        int deuxPoints = c.indexOf(':');
+        if (deuxPoints > 0 && (espace < 0 || deuxPoints < espace)) {
+            c = c.substring(deuxPoints + 1);
+        }
+        if (!commandes.contains(c)) {
+            return;
+        }
+        e.setCancelled(true);
+        org.bukkit.entity.Player p = e.getPlayer();
+        if (!p.hasPermission("shmoney.use")) {
+            textes.envoyer(p, "commande.permission");
+            return;
+        }
+        menus.ouvrir(p, Menus.BANQUE, 0, 0);
     }
 
     /** Joueurs nommés un par un dans l'avis des envois reçus hors ligne ; les suivants tiennent sur une ligne. */
@@ -214,12 +295,19 @@ public final class SHMoney extends JavaPlugin implements Listener {
     public void pluginDemarre(PluginEnableEvent e) {
         attribution.oublierChargeurs();
         liens();
+        if (e.getPlugin().getName().equals("SuperiorSkyblock2")) {
+            brancherBanque();
+        }
     }
 
     @EventHandler
     public void pluginArrete(PluginDisableEvent e) {
         if (e.getPlugin() != this) {
             attribution.oublierChargeurs();
+            if (e.getPlugin().getName().equals("SuperiorSkyblock2")) {
+                banqueBranchee = false;
+                banque.branchee(false);
+            }
             Bukkit.getScheduler().runTask(this, this::liens);
         }
     }
@@ -297,6 +385,22 @@ public final class SHMoney extends JavaPlugin implements Listener {
 
     Journal journal() {
         return journal;
+    }
+
+    Banque banque() {
+        return banque;
+    }
+
+    boolean ileDisponible() {
+        return ile;
+    }
+
+    boolean skinsDisponibles() {
+        return skins;
+    }
+
+    boolean banqueBranchee() {
+        return banqueBranchee;
     }
 
     Attribution attribution() {

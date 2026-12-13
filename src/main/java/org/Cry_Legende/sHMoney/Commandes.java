@@ -46,6 +46,14 @@ final class Commandes implements CommandExecutor, TabCompleter {
             plugin.menus().ouvrir(p, Menus.ACCUEIL, 0, 0);
             return true;
         }
+        if (args.length == 1 && args[0].equalsIgnoreCase(plugin.reglages().banqueMotMoney) && sender instanceof Player p) {
+            if (!p.hasPermission("shmoney.use")) {
+                t.envoyer(p, "commande.permission");
+                return true;
+            }
+            plugin.menus().ouvrir(p, Menus.BANQUE, 0, 0);
+            return true;
+        }
         if (!sender.hasPermission("shmoney.autres")) {
             t.envoyer(sender, "commande.permission");
             return true;
@@ -171,6 +179,9 @@ final class Commandes implements CommandExecutor, TabCompleter {
                 "recents", e[6], "cout-recents", e[7],
                 "ecriture", e[4], "erreur", e[5].isEmpty() ? "-" : e[5],
                 "essentials", plugin.essentialsBranche() ? oui : non, "coffres", plugin.coffresDisponibles() ? oui : non);
+        String[] b = plugin.banque().etat();
+        t.envoyer(s, "admin.statut-banque", "mouvements", b[0], "cout", b[1], "recents", b[2], "cout-recents", b[3],
+                "sans-regle", b[4], "branchee", Boolean.parseBoolean(b[5]) ? oui : non, "reprise", b[6]);
     }
 
     private static int entier(String s, int defaut) {
@@ -198,6 +209,10 @@ final class Commandes implements CommandExecutor, TabCompleter {
         }
         if (args.length == 1 && sender.hasPermission("shmoney.autres")) {
             joueurs(sender, args[0], out);
+        }
+        if (args.length == 1 && sender instanceof Player && sender.hasPermission("shmoney.use")
+                && plugin.reglages().banqueMotMoney.startsWith(args[0].toLowerCase(Locale.ROOT))) {
+            out.add(plugin.reglages().banqueMotMoney);
         }
         return out;
     }

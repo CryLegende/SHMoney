@@ -68,9 +68,11 @@ cheque:
 dialogue:
   expire: "&7&l« &c&lSH &8&l» &7Cette fenêtre a expiré, rouvrez-la depuis /money."
 
-recolte:
-  ok: "&7&l« &a&lSH &8&l» &7Coffres récoltés &8• &a+{montant} SHCoins &7(/money)"
-  vide: "&7&l« &6&lSH &8&l» &7Aucun argent en attente dans vos coffres."
+banque:
+  # Historique de la banque demandé par un joueur sans île.
+  sans-ile: "&7&l« &c&lSH &8&l» &7Vous n'avez pas d'île."
+  # %shmoney_banque_limite% quand la banque n'a pas de plafond.
+  sans-limite: "illimitée"
 
 historique:
   recu-de: "Reçu de {joueur}"
@@ -87,6 +89,11 @@ temps:
   heures: "il y a {n} h"
   hier: "hier à {heure}"
   date: "le {date} à {heure}"
+  # Lignes d'une journée (ventes automatiques de la banque d'île).
+  jour-aujourdhui: "aujourd'hui de {debut} à {fin}"
+  jour-aujourdhui-un: "aujourd'hui à {heure}"
+  jour-hier: "hier"
+  jour-date: "le {date}"
 
 admin:
   usage: "&7&l« &6&lSH &8&l» &7Usage &e/shmoney <{sous}>"
@@ -103,7 +110,8 @@ admin:
   bilan-ligne: "&7  {source} &a+{entrees} &c-{sorties} &8= &f{net} &8({nombre} mouvements)"
   bilan-total: "&7  Total &a+{entrees} &c-{sorties} &8= &f{net}"
   statut: "&7&l« &e&lSH &8&l» &7{mouvements} mouvements notés depuis le démarrage, &e{cout} µs &7chacun en moyenne ({recents} depuis le statut précédent, &e{cout-recents} µs&7). EssentialsX branché {essentials}, coffres {coffres}. File {attente}, dernière écriture il y a {ecriture} s, erreur {erreur}. Plugins sans règle {sans-regle}."
-  # {essentials} et {coffres} de statut.
+  statut-banque: "&7&l« &e&lSH &8&l» &7Banques d'île, écoute branchée {branchee}, {mouvements} mouvements notés depuis le démarrage, &e{cout} µs &7chacun ({recents} depuis le statut précédent, &e{cout-recents} µs&7). Ancien historique {reprise}. Plugins sans règle {sans-regle}."
+  # {essentials}, {coffres} et {branchee} de statut.
   oui: "oui"
   non: "non"
   reload-ok: "&7&l« &a&lSH &8&l» &7Fichiers rechargés."

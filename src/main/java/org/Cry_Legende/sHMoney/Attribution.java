@@ -52,6 +52,11 @@ final class Attribution {
      * relever toutes ses classes (règles « Plugin@classe » de sources.yml) ; sinon la recherche s'arrête là.
      */
     Origine trouver(Predicate<String> classesUtiles) {
+        return trouver(classesUtiles, null);
+    }
+
+    /** Pareil, en sautant aussi ce plugin (celui qui a lancé l'événement écouté). */
+    Origine trouver(Predicate<String> classesUtiles, String sauter) {
         return WALKER.walk(frames -> {
             Iterator<StackWalker.StackFrame> it = frames.iterator();
             String trouve = null;
@@ -59,7 +64,7 @@ final class Attribution {
             while (it.hasNext()) {
                 Class<?> c = it.next().getDeclaringClass();
                 String p = plugin(c);
-                if (p == null) {
+                if (p == null || p.equalsIgnoreCase(sauter)) {
                     continue;
                 }
                 if (trouve == null) {

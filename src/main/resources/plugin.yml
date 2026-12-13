@@ -3,15 +3,17 @@ version: '${project.version}'
 main: org.Cry_Legende.sHMoney.SHMoney
 api-version: '1.21'
 author: Cry_Legende
-description: Menu de l'argent du joueur et journal de chaque mouvement d'argent avec sa source.
+description: Menu de l'argent du joueur, journal de chaque mouvement d'argent avec sa source et historique des banques d'île.
 # Vault : l'argent (obligatoire). EssentialsX : le journal (chaque changement de solde). PlaceholderAPI : valeurs d'autres
-# plugins dans les menus. SHCoffres : argent en attente dans les coffres et récolte. ViaVersion : version du client pour
-# les dialogues.
+# plugins dans les menus et placeholders %shmoney_...%. SHCoffres : coffres du joueur. SuperiorSkyblock2 : historique des
+# banques d'île. SHSkins : têtes des joueurs. ViaVersion : version du client pour les dialogues.
 softdepend:
   - Vault
   - Essentials
   - PlaceholderAPI
   - SHCoffres
+  - SuperiorSkyblock2
+  - SHSkins
   - ViaVersion
 # Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
 libraries:
@@ -20,8 +22,8 @@ libraries:
 
 commands:
   money:
-    description: Ouvre le menu de ton argent, ou montre l'argent d'un joueur.
-    usage: /<command> [joueur]
+    description: Ouvre le menu de ton argent, l'historique de la banque de ton île, ou montre l'argent d'un joueur.
+    usage: /<command> [joueur|banque]
   bal:
     description: Ouvre le menu de ton argent, ou montre l'argent d'un joueur.
     usage: /<command> [joueur]

@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHMoney;
 
 import org.bukkit.Material;
+import org.bukkit.configuration.Configuration;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -41,9 +42,14 @@ final class Sources {
     final String staff;
     final String envoi;
     final String vente;
+    /** Banque d'île : dépôt ou retrait d'un membre, commande d'administration sans plugin, ancien dépôt sans joueur. */
+    final String banqueMembre;
+    final String banqueCommande;
+    final String banqueAncien;
 
     private Sources(Map<String, Source> sources, Map<String, String> parPlugin, Map<String, List<String[]>> parClasse,
-                    String inconnu, String sansPlugin, String staff, String envoi, String vente) {
+                    String inconnu, String sansPlugin, String staff, String envoi, String vente,
+                    String banqueMembre, String banqueCommande, String banqueAncien) {
         this.sources = sources;
         this.parPlugin = parPlugin;
         this.parClasse = parClasse;
@@ -52,6 +58,9 @@ final class Sources {
         this.staff = staff;
         this.envoi = envoi;
         this.vente = vente;
+        this.banqueMembre = banqueMembre;
+        this.banqueCommande = banqueCommande;
+        this.banqueAncien = banqueAncien;
     }
 
     static Sources lire(YamlConfiguration y) {
@@ -65,7 +74,18 @@ final class Sources {
             if (d == null) {
                 throw new IllegalArgumentException("sources.yml : sources." + id + " doit contenir nom et icone");
             }
-            sources.put(id, new Source(id, d.getString("nom", id), d.getString("icone", "PAPER"), d.getBoolean("detail-menu", false)));
+            sources.put(id, source(id, d));
+        }
+        // Une source que le fichier du serveur n'a pas encore (nouvelle version) prend le nom et l'icône du jar.
+        Configuration jar = y.getDefaults();
+        ConfigurationSection sj = jar == null ? null : jar.getConfigurationSection("sources");
+        if (sj != null) {
+            for (String id : sj.getKeys(false)) {
+                ConfigurationSection d = sj.getConfigurationSection(id);
+                if (d != null && !sources.containsKey(id)) {
+                    sources.put(id, source(id, d));
+                }
+            }
         }
         Map<String, String> parPlugin = new HashMap<>();
         Map<String, List<String[]>> parClasse = new HashMap<>();
@@ -98,8 +118,16 @@ final class Sources {
         String staff = verifier(sources, y.getString("cas.commande-eco", "staff"), "cas.commande-eco");
         String envoi = verifier(sources, y.getString("cas.envoi", "envoi"), "cas.envoi");
         String vente = verifier(sources, y.getString("cas.vente-essentials", "boutique"), "cas.vente-essentials");
+        String membre = verifier(sources, y.getString("cas.banque-membre", "membre"), "cas.banque-membre");
+        String commande = verifier(sources, y.getString("cas.banque-commande", "staff"), "cas.banque-commande");
+        String ancien = verifier(sources, y.getString("cas.banque-ancien", "coffres"), "cas.banque-ancien");
         // dans le .yml, les clés ont la casse des noms de plugins : la recherche, elle, ne dépend pas de la casse
-        return new Sources(Collections.unmodifiableMap(sources), parPlugin, parClasse, inconnu, sansPlugin, staff, envoi, vente);
+        return new Sources(Collections.unmodifiableMap(sources), parPlugin, parClasse, inconnu, sansPlugin, staff, envoi, vente,
+                membre, commande, ancien);
+    }
+
+    private static Source source(String id, ConfigurationSection d) {
+        return new Source(id, d.getString("nom", id), d.getString("icone", "PAPER"), d.getBoolean("detail-menu", false));
     }
 
     private static String verifier(Map<String, Source> sources, String id, String cle) {

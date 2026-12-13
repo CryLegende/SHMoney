@@ -9,6 +9,11 @@
 #   l'appel ; passe avant la règle du plugin seul.
 # cas : les mouvements sans plugin. commande-eco = /eco tapé par le staff ou la console ; envoi = /pay ;
 #   sans-plugin = EssentialsX lui-même (kits payants, commandes payantes), la commande tapée en détail.
+#
+# Banques d'île : un dépôt ou un retrait d'un membre va dans cas.banque-membre. Un dépôt ou un retrait d'administration
+#   (rien pris au joueur) prend la source du plugin qui l'a demandé, avec les mêmes règles (SuperiorSkyblock2 sauté) ;
+#   sans autre plugin (/is admin deposit ou withdraw), cas.banque-commande. L'ancien historique, repris une fois :
+#   joueur connu = cas.banque-membre, dépôt sans joueur = cas.banque-ancien.
 
 sources:
   boutique:
@@ -99,6 +104,15 @@ sources:
   staff:
     nom: "Staff"
     icone: COMMAND_BLOCK
+  membre:
+    nom: "Membre de l'île"
+    icone: PLAYER_HEAD
+  casino:
+    nom: "Casino"
+    icone: GOLD_BLOCK
+  coffres-reprise:
+    nom: "Argent repris des coffres"
+    icone: SUNFLOWER
   autre:
     nom: "Autre"
     icone: KNOWLEDGE_BOOK
@@ -111,6 +125,8 @@ regles:
   SHCoffres: coffres
   SHAuctions: hdv
   ChestShop: shops
+  SHShopJoueur: shops
+  SHCasino: casino
   SHEchange: echange
   SuperiorSkyblock2: ile
   SHAFKTime: afk
@@ -145,6 +161,9 @@ regles:
   DeluxeMenus: menus
 
 regles-par-classe:
+  - plugin: SHCoffres
+    classe: org.Cry_Legende.sHCoffres.Reprise
+    source: coffres-reprise
   - plugin: SHShop
     classe: org.Cry_Legende.sHShop.batons
     source: baton
@@ -164,3 +183,6 @@ cas:
   commande-eco: staff
   envoi: envoi
   vente-essentials: boutique
+  banque-membre: membre
+  banque-commande: staff
+  banque-ancien: coffres
