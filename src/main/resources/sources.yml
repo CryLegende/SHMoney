@@ -133,7 +133,7 @@ regles:
   SHWelcome: recompenses
   SHRandomCommand: recompenses
   SHGiveaway: recompenses
-  ntdLuckyBlock: luckyblocks
+  SHLuckyBlocks: luckyblocks
   AzLink: site
   EliteGenerator: generateurs
   SHDruses: druses
