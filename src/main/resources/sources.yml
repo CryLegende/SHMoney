@@ -111,7 +111,7 @@ regles:
   SHCoffres: coffres
   SHAuctions: hdv
   ChestShop: shops
-  TradeSystem: echange
+  SHEchange: echange
   SuperiorSkyblock2: ile
   SHAFKTime: afk
   SHPieces: pieces
