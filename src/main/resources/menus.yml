@@ -48,7 +48,7 @@ accueil:
       lore:
         - ""
         - "&a{solde} SHCoins &7sur vous"
-        - "[si:%ajlb_position_vault_eco_balance_fixed_alltime%]&7%ajlb_position_vault_eco_balance_fixed_alltime%e au classement"
+        - "[si:%shtops_position_vault_eco_balance_fixed_alltime%]&7%shtops_position_vault_eco_balance_fixed_alltime%e au classement"
         - ""
         - "[si:ile]&a{banque} &7dans la banque de votre île"
         - ""
