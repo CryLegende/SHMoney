@@ -147,7 +147,6 @@ regles:
   SHVotesReward: recompenses
   SHHypeVotes: recompenses
   SHWelcome: recompenses
-  SHRandomCommand: recompenses
   SHGiveaway: recompenses
   SHLuckyBlocks: luckyblocks
   AzLink: site
@@ -176,6 +175,9 @@ regles-par-classe:
   - plugin: SuperiorSkyblock2
     classe: com.bgsoftware.superiorskyblock.module.bank
     source: banque
+  - plugin: SHCommands
+    classe: org.Cry_Legende.sHCommands.tirages
+    source: recompenses
 
 cas:
   plugin-sans-regle: autre
