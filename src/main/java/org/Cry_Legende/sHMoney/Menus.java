@@ -961,7 +961,8 @@ final class Menus implements Listener {
             if (r.equalsIgnoreCase("yes") || r.equalsIgnoreCase("oui") || r.equalsIgnoreCase("true")) {
                 return true;
             }
-            return r.matches(".*[1-9].*") && !r.contains("%");
+            // un nombre négatif veut dire « pas de valeur » (place -1 d'un joueur non classé)
+            return r.matches("[^-].*") && r.matches(".*[1-9].*") && !r.contains("%");
         }
         return v.conditions().getOrDefault(nom.toLowerCase(Locale.ROOT), false);
     }

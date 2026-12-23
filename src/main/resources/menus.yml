@@ -10,7 +10,7 @@
 #   {dernier-1} {dernier-2} {dernier-3}    les trois derniers mouvements (texte dans messages.yml, menu.dernier-*)
 # Une ligne qui commence par [si:x] ne s'affiche que si x est vrai, [sinon:x] seulement s'il est faux. x = ile,
 #   coffres, vente, dernier-1, gains-jour, gains-jour:<source>, banque-jour, banque-jour:<source>..., ou un placeholder
-#   (%...%) : vrai s'il donne un nombre non nul, « Yes » ou « Oui ».
+#   (%...%) : vrai s'il donne un nombre au-dessus de zéro, « Yes » ou « Oui ».
 #
 # Actions au clic (liste « clic ») :
 #   [joueur] commande     lancée par le joueur (le menu se ferme)
