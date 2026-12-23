@@ -188,3 +188,42 @@ cas:
   banque-membre: membre
   banque-commande: staff
   banque-ancien: coffres
+
+# Les objets vendus ou achetés, montrés au clic sur une ligne de l'historique.
+details:
+  # Sources dont une ligne sans objets est montrée « détail non gardé ».
+  sources:
+    - boutique
+    - baton
+    - hdv
+  # L'événement qu'un plugin lance juste après le paiement, une entrée par sens (entree : le joueur est payé, sortie : il
+  # paie). joueur, objet, quantite et montant : les méthodes de l'événement qui les donnent, un point pour aller plus loin
+  # (getPurchasedItem.getPrice) ; sans quantite, celle de l'objet. Un plugin absent est ignoré, un événement introuvable est
+  # dit dans la console.
+  evenements:
+    - plugin: SHShop
+      evenement: org.Cry_Legende.sHShop.api.SHShopVenteEvent
+      sens: entree
+      joueur: getJoueur
+      objet: getObjet
+      quantite: getQuantite
+      montant: getMontant
+    - plugin: SHShop
+      evenement: org.Cry_Legende.sHShop.api.SHShopAchatEvent
+      sens: sortie
+      joueur: getJoueur
+      objet: getObjet
+      quantite: getQuantite
+      montant: getMontant
+    - plugin: SHAuctions
+      evenement: org.Cry_Legende.sHAuctions.event.AuctionItemPurchasedEvent
+      sens: entree
+      joueur: getPurchasedItem.getSellerUuid
+      objet: getPurchasedItem.getItemStack
+      montant: getPurchasedItem.getPrice
+    - plugin: SHAuctions
+      evenement: org.Cry_Legende.sHAuctions.event.AuctionItemPurchasedEvent
+      sens: sortie
+      joueur: getBuyer
+      objet: getPurchasedItem.getItemStack
+      montant: getPurchasedItem.getPrice

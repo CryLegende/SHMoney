@@ -44,6 +44,10 @@ public final class SHMoney extends JavaPlugin implements Listener {
     private final Attribution attribution = new Attribution();
     private Menus menus;
     private Envoi envoi;
+    private Fenetres fenetres;
+    private ServiceDemandes demandes;
+    private Muets muets;
+    private LienDetails details;
     private Dialogues dialogues;
     private DialogBlindness aveuglement;
     private Economy economie;
@@ -51,6 +55,7 @@ public final class SHMoney extends JavaPlugin implements Listener {
     private volatile boolean coffres;
     private volatile boolean ile;
     private volatile boolean skins;
+    private volatile boolean ignore;
     private volatile boolean banqueBranchee;
     private boolean essentials;
 
@@ -102,12 +107,17 @@ public final class SHMoney extends JavaPlugin implements Listener {
         banque.demarrer();
 
         PluginManager pm = getServer().getPluginManager();
+        details = new LienDetails(this);
+        muets = new Muets(this);
         essentials = LienEssentials.brancher(this);
         liens();
         brancherBanque();
+        details.brancher();
         aveuglement = new DialogBlindness(this, reglages.aveugler);
         dialogues = new Dialogues(this, aveuglement);
         envoi = new Envoi(this);
+        fenetres = new Fenetres(this);
+        demandes = new ServiceDemandes(this);
         menus = new Menus(this, menusYaml);
         pm.registerEvents(dialogues, this);
         pm.registerEvents(envoi, this);
@@ -133,6 +143,9 @@ public final class SHMoney extends JavaPlugin implements Listener {
         }
         if (skins) {
             relies.add("SHSkins");
+        }
+        if (ignore) {
+            relies.add("SHIgnore");
         }
         getLogger().info((essentials ? "Journal branché sur EssentialsX." : "EssentialsX absent : journal coupé.")
                 + (banqueBranchee ? " Historique des banques d'île branché sur SuperiorSkyblock2."
@@ -207,6 +220,8 @@ public final class SHMoney extends JavaPlugin implements Listener {
         }
         ile = i;
         skins = pm.isPluginEnabled("SHSkins");
+        ignore = pm.isPluginEnabled("SHIgnore");
+        muets.brancher();
         boolean c = false;
         if (pm.isPluginEnabled("SHCoffres")) {
             try {
@@ -313,6 +328,7 @@ public final class SHMoney extends JavaPlugin implements Listener {
         recus.remove(e.getPlayer().getUniqueId());
         attribution.depart(e.getPlayer().getUniqueId());
         menus.depart(e.getPlayer().getUniqueId());
+        demandes.depart(e.getPlayer().getUniqueId());
     }
 
     @EventHandler
@@ -321,6 +337,9 @@ public final class SHMoney extends JavaPlugin implements Listener {
         liens();
         if (e.getPlugin().getName().equals("SuperiorSkyblock2")) {
             brancherBanque();
+        }
+        if (details.concerne(e.getPlugin().getName())) {
+            details.brancher();
         }
     }
 
@@ -332,7 +351,13 @@ public final class SHMoney extends JavaPlugin implements Listener {
                 banqueBranchee = false;
                 banque.branchee(false);
             }
-            Bukkit.getScheduler().runTask(this, this::liens);
+            boolean vendeur = details.concerne(e.getPlugin().getName());
+            Bukkit.getScheduler().runTask(this, () -> {
+                liens();
+                if (vendeur) {
+                    details.brancher();
+                }
+            });
         }
     }
 
@@ -354,6 +379,7 @@ public final class SHMoney extends JavaPlugin implements Listener {
             attribution.ignorer(r.pluginsIgnores);
             aveuglement.setEnabled(r.aveugler);
             liens();
+            details.brancher();
             textes.envoyer(sender, "admin.reload-ok");
         } catch (RuntimeException e) {
             String message = String.valueOf(e.getMessage());
@@ -441,6 +467,32 @@ public final class SHMoney extends JavaPlugin implements Listener {
 
     Dialogues dialogues() {
         return dialogues;
+    }
+
+    Fenetres fenetres() {
+        return fenetres;
+    }
+
+    ServiceDemandes demandes() {
+        return demandes;
+    }
+
+    Muets muets() {
+        return muets;
+    }
+
+    LienDetails details() {
+        return details;
+    }
+
+    /** Vrai si « lecteur » ignore « auteur » (SHIgnore) : ni petit mot ni demande de sa part. */
+    boolean ignore(UUID lecteur, org.bukkit.entity.Player auteur) {
+        return ignore && LienIgnore.ignore(lecteur, auteur);
+    }
+
+    /** Vrai si « auteur » a lui-même mis « cible » dans sa liste. */
+    boolean aIgnore(org.bukkit.entity.Player auteur, UUID cible) {
+        return ignore && LienIgnore.aIgnore(auteur, cible);
     }
 
     Economy economie() {

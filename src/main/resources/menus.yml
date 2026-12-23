@@ -15,10 +15,13 @@
 # Actions au clic (liste « clic ») :
 #   [joueur] commande     lancée par le joueur (le menu se ferme)
 #   [console] commande    lancée par la console, {joueur} = son pseudo
-#   [page] historique | gains | gagner | monnaies | envoyer | banque      [accueil]      [fermer]
-#   [envoyer]             dialogue d'envoi d'argent (pseudo + montant)
+#   [page] historique | sources | gains | gagner | monnaies | envoyer | demander | banque      [accueil]      [fermer]
+#   [historique]          l'historique au même endroit (retour des pages « sources » et « detail »)
+#   [source] nom          l'historique d'une seule source de sources.yml ; sans nom, de toutes
+#   [envoyer]             dialogue d'envoi d'argent (pseudo, montant, petit mot)
 #   [payer] pseudo        dialogue du montant à envoyer à ce joueur
-#   [cheque]              dialogue du montant d'un chèque
+#   [demander]            dialogue d'une demande d'argent (pseudo, montant, petit mot)
+#   [demander] pseudo     dialogue du montant à demander à ce joueur
 #
 # « bordure » : vitre posée tout autour des pages qui ont bordure: true. « vitres » : cases précises à couvrir de vitres.
 # « accent » : vitre des cases « accent » d'une page (ligne du milieu).
@@ -149,6 +152,18 @@ accueil:
         - "&7&o(( &d&oCliquez &7&opour ouvrir &8&o))"
       clic:
         - "[console] dm open is_bank {joueur}"
+    demander:
+      case: 22
+      icone: GOLD_NUGGET
+      nom: "&eDemander de l'argent"
+      lore:
+        - ""
+        - "&7&l« &7Un ami connecté reçoit votre demande"
+        - "&7et la paie d'un clic. &8&l»"
+        - ""
+        - "&7&o(( &e&oCliquez &7&opour choisir le joueur &8&o))"
+      clic:
+        - "[page] demander"
     envoyer:
       case: 23
       icone: PAPER
@@ -173,7 +188,7 @@ accueil:
         - ""
         - "&7&o(( &f&oCliquez &7&opour ouvrir &8&o))"
       clic:
-        - "[cheque]"
+        - "[joueur] cheque"
     historique:
       case: 29
       icone: WRITABLE_BOOK
@@ -221,16 +236,16 @@ accueil:
       nom: "&bTemps AFK"
       lore:
         - ""
-        - "&7&l« &7Revendu à %shafktime_taux% % de ce qu'il"
+        - "&7&l« &7Revendu à %shplaytime_tempsafk_taux% % de ce qu'il"
         - "&7rapporte en restant au spawn. &8&l»"
         - ""
-        - "[si:%shafktime_reserve_secondes%]&b%shafktime_reserve% &7de temps AFK en réserve"
-        - "[sinon:%shafktime_reserve_secondes%]&7Aucun temps AFK en réserve."
-        - "[si:%shafktime_revente%]&a%shafktime_revente% SHCoins &7si vous le revendez"
+        - "[si:%shplaytime_tempsafk_secondes%]&b%shplaytime_tempsafk% &7de temps AFK en réserve"
+        - "[sinon:%shplaytime_tempsafk_secondes%]&7Aucun temps AFK en réserve."
+        - "[si:%shplaytime_tempsafk_revente%]&a%shplaytime_tempsafk_revente% SHCoins &7si vous le revendez"
         - ""
         - "&7&o(( &b&oCliquez &7&opour revendre &8&o))"
       clic:
-        - "[joueur] shafktime revendre"
+        - "[joueur] tempsafk"
     fermer:
       case: 49
       icone: BARRIER
@@ -245,6 +260,8 @@ historique:
   vitres: ["45-53"]
   # Cases des mouvements, du plus récent au plus ancien.
   cases: ["0-44"]
+  # [si:mot] un petit mot accompagne l'envoi ({mot}). [si:objets] un clic montre les objets vendus ou achetés (page
+  # « detail »), [si:sans-objets] une vente dont les objets ne sont pas gardés (sources.yml, details).
   ligne:
     nom-entree: "&a+{montant} SHCoins"
     nom-sortie: "&c-{montant} SHCoins"
@@ -253,8 +270,11 @@ historique:
       - ""
       - "&7{source}"
       - "[si:detail]&8{detail}"
+      - "[si:mot]&7« &f{mot} &7»"
       - "[si:plusieurs]&7{nombre} fois"
+      - "[si:sans-objets]&8Détail des objets non gardé"
       - ""
+      - "[si:objets]&7&o(( &e&oCliquez &7&opour voir les objets &8&o))"
   precedent:
     case: 45
     icone: ARROW
@@ -289,6 +309,25 @@ historique:
         - "&7&l« &7Seulement ce que vous avez dépensé. &8&l»"
         - ""
         - "&7&o(( &c&oCliquez &7&opour tout voir &8&o))"
+  # Une seule source dans l'historique : un clic ouvre la page « sources ». « une » prend l'icône de la source gardée.
+  source:
+    case: 51
+    toutes:
+      icone: NAME_TAG
+      nom: "&fToutes les sources"
+      lore:
+        - ""
+        - "&7&l« &7Gardez une seule source, comme"
+        - "&7les shops de joueurs ou les envois. &8&l»"
+        - ""
+        - "&7&o(( &f&oCliquez &7&opour choisir &8&o))"
+    une:
+      nom: "&e{source}"
+      lore:
+        - ""
+        - "&7&l« &7Les autres sources sont masquées. &8&l»"
+        - ""
+        - "&7&o(( &e&oCliquez &7&opour en changer &8&o))"
   vide:
     case: 22
     icone: PAPER
@@ -303,7 +342,102 @@ historique:
     icone: BARRIER
     nom: "&cHistorique indisponible"
     lore:
-      - "&7Réessaie dans un instant."
+      - "&7Réessayez dans un instant."
+
+# Choix d'une source pour l'historique : celles qui ont bougé ces 30 jours, la plus grosse d'abord, chacune avec son icône
+# (sources.yml). {source} {entrees} {sorties} ; [si:entrees] / [si:sorties] s'il y en a eu.
+sources:
+  titre: "&8&lHistorique &8| Sources"
+  lignes: 6
+  bordure: true
+  cases: ["10-16", "19-25", "28-34", "37-43"]
+  toutes:
+    case: 4
+    icone: HOPPER
+    nom: "&fToutes les sources"
+    lore:
+      - ""
+      - "&7&l« &7Tout votre historique. &8&l»"
+      - ""
+      - "&7&o(( &f&oCliquez &7&opour tout voir &8&o))"
+  source:
+    nom: "&e{source}"
+    lore:
+      - ""
+      - "[si:entrees]&a+{entrees} SHCoins &7ces 30 jours"
+      - "[si:sorties]&c-{sorties} SHCoins &7ces 30 jours"
+      - ""
+      - "&7&o(( &e&oCliquez &7&opour ne voir qu'elle &8&o))"
+  retour:
+    case: 49
+    icone: PAPER
+    nom: "&c⤾ Retour"
+    lore:
+      - ""
+      - "&7&o(( Cliquez pour revenir ))"
+    clic:
+      - "[historique]"
+  vide:
+    case: 22
+    icone: PAPER
+    nom: "&7Rien ces 30 derniers jours"
+  indisponible:
+    case: 22
+    icone: BARRIER
+    nom: "&cIndisponible"
+    lore:
+      - "&7Réessayez dans un instant."
+
+# Les objets d'une ligne de l'historique (vente ou achat), le plus gros montant d'abord. {quantite} {montant} {unite} (prix
+# d'un seul) ; [si:entree] une vente, [si:plusieurs] plus d'un exemplaire. « autres » réunit ceux au-delà de 44 objets
+# différents.
+detail:
+  titre: "&8&lHistorique &8| Objets"
+  lignes: 6
+  bordure: false
+  vitres: ["45-53"]
+  cases: ["0-44"]
+  objet:
+    lore:
+      - "&7x{quantite}"
+      - ""
+      - "[si:entree]&a+{montant} SHCoins"
+      - "[sinon:entree]&c-{montant} SHCoins"
+      - "[si:plusieurs]&8{unite} l'unité"
+  autres:
+    icone: CHEST
+    nom: "&7Les autres objets"
+    lore:
+      - "&7x{quantite}"
+      - ""
+      - "[si:entree]&a+{montant} SHCoins"
+      - "[sinon:entree]&c-{montant} SHCoins"
+  # La ligne elle-même, avec l'icône de sa source. [si:reste] une partie du montant n'a pas ses objets ({reste}).
+  resume:
+    case: 47
+    nom: "&e{source}"
+    lore:
+      - "&8{quand}"
+      - ""
+      - "[si:entree]&a+{montant} SHCoins"
+      - "[sinon:entree]&c-{montant} SHCoins"
+      - "[si:plusieurs]&7En {nombre} fois"
+      - "[si:reste]&8{reste} SHCoins sans détail"
+  retour:
+    case: 49
+    icone: PAPER
+    nom: "&c⤾ Retour"
+    lore:
+      - ""
+      - "&7&o(( Cliquez pour revenir ))"
+    clic:
+      - "[historique]"
+  vide:
+    case: 22
+    icone: BARRIER
+    nom: "&cDétail indisponible"
+    lore:
+      - "&7Réessayez dans un instant."
 
 gains:
   titre: "&8&lMenu &8| Mes gains"
@@ -318,12 +452,14 @@ gains:
       - "&a+{semaine} SHCoins &7ces 7 jours"
       - "&a+{mois} SHCoins &7ces 30 jours"
       - ""
+      - "&7&o(( &a&oCliquez &7&opour l'historique de cette source &8&o))"
     lore-sorties:
       - ""
       - "&c-{jour} SHCoins &7aujourd'hui"
       - "&c-{semaine} SHCoins &7ces 7 jours"
       - "&c-{mois} SHCoins &7ces 30 jours"
       - ""
+      - "&7&o(( &c&oCliquez &7&opour l'historique de cette source &8&o))"
   total-entrees:
     case: 4
     icone: GOLD_INGOT
@@ -373,7 +509,7 @@ gains:
     icone: BARRIER
     nom: "&cIndisponible"
     lore:
-      - "&7Réessaie dans un instant."
+      - "&7Réessayez dans un instant."
 
 # Historique de la banque de l'île du joueur (/is bank logs, /money banque, [page] banque) : tous les membres voient les
 # mêmes lignes. Un mouvement d'un joueur (membre, casino, staff) fait une ligne, réunie avec ses suivants de même sens ;
@@ -588,6 +724,51 @@ envoyer:
     nom: "&7Personne d'autre en ligne"
     lore:
       - "&7Écrivez un pseudo avec le bouton en bas."
+
+# Choix du joueur à qui demander de l'argent : les joueurs connectés, par ordre alphabétique. Un clic sur une tête demande le
+# montant et un petit mot ; le joueur choisi reçoit la demande dans son chat.
+demander:
+  titre: "&8&lMenu &8| Demander de l'argent"
+  lignes: 6
+  bordure: false
+  vitres: ["0-8", "45-53"]
+  cases: ["9-44"]
+  info:
+    case: 4
+    icone: GOLD_NUGGET
+    nom: "&eDemander de l'argent"
+    lore:
+      - ""
+      - "&7&l« &7Choisissez un joueur, puis le montant."
+      - "&7Il reçoit la demande dans son chat"
+      - "&7et la paie d'un clic. &8&l»"
+      - ""
+  joueur:
+    nom: "&e{joueur}"
+    lore:
+      - ""
+      - "&7&o(( &e&oCliquez &7&opour choisir le montant &8&o))"
+  ecrire:
+    case: 47
+    icone: NAME_TAG
+    nom: "&eÉcrire un pseudo"
+    lore:
+      - ""
+      - "&7&l« &7Pour trouver un joueur plus vite. &8&l»"
+      - ""
+      - "&7&o(( &e&oCliquez &7&opour écrire &8&o))"
+  precedent:
+    case: 45
+    icone: ARROW
+    nom: "&7Page précédente"
+  suivant:
+    case: 53
+    icone: ARROW
+    nom: "&7Page suivante"
+  vide:
+    case: 22
+    icone: PAPER
+    nom: "&7Personne d'autre en ligne"
 
 # Conseils rangés par palier du joueur (config.yml, menu.palier) : un objet sans « paliers » s'affiche pour tous.
 gagner:

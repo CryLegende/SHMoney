@@ -20,12 +20,15 @@ vente, à l'hôtel des ventes, aux métiers, à la boutique, à la banque de l'�
 pages complètent l'accueil :
 
 - **Historique** : chaque entrée et sortie d'argent avec sa source (« Vente à la boutique », « Envoyé à LAPRAI »,
-  « Mobs, 32 fois »…), les plus récentes d'abord, filtre entrées / sorties ;
-- **Mes gains** : par source, ce qui est entré (ou sorti) aujourd'hui, sur 7 et sur 30 jours ;
+  « Mobs, 32 fois »…), les plus récentes d'abord, filtre entrées / sorties et choix d'une seule source. Un clic sur une
+  vente ou un achat montre ses objets, chacun avec sa quantité et son prix ;
+- **Mes gains** : par source, ce qui est entré (ou sorti) aujourd'hui, sur 7 et sur 30 jours ; un clic ouvre l'historique
+  de cette source ;
 - **Gagner de l'argent** : les façons de gagner qui existent sur le serveur, choisies selon le palier du joueur ;
 - **Autres monnaies** : tokens, JobsPoints, Flocons, niveau de network, et à quoi ils servent.
 
-`/money <joueur>` (et `/bal <joueur>`) reste la ligne de chat qui donne l'argent d'un joueur.
+`/money <joueur>` (et `/bal <joueur>`) reste la ligne de chat qui donne l'argent d'un joueur, avec des boutons pour le payer
+ou lui proposer un échange (`boutons-solde` de `config.yml` : une commande, une permission, une autre pour un joueur absent).
 
 Le journal note chaque changement de solde signalé par EssentialsX, avec le plugin qui l'a causé, retrouvé en remontant
 l'appel en cours (`sources.yml` dit quelle source pour quel plugin). Les mouvements d'une même source qui se suivent sont
@@ -34,13 +37,44 @@ réunis en une ligne. Tout est écrit en MariaDB toutes les quelques secondes, h
 et détruit par source sur tout le serveur).
 
 `/pay` accepte aussi `50k`, `1,5M`, `2md` ou `50.000.000`, et demande une confirmation au-dessus d'un montant réglable
-(clic sur Confirmer, ou la même commande avec `confirmer` à la fin). Le virement reste celui d'EssentialsX.
+(clic sur Confirmer, ou la même commande avec `confirmer` à la fin). `/pay <joueur>` seul ouvre une fenêtre pour le montant.
+Le virement reste celui d'EssentialsX.
 
 L'argent reçu par `/pay` pendant l'absence d'un joueur lui est dit à sa connexion : un titre et une ligne par joueur dans
 le chat, ou rien avec `absence.message: false` (il se lit alors par `%shmoney_absence%`). Il n'est retiré de la base qu'une
 fois montré : un joueur reparti avant de le voir le retrouve à sa connexion suivante.
 
 Utilisé sur : **Opale**.
+
+## Petit mot et demandes d'argent
+
+Un petit mot de 40 caractères au plus peut suivre le montant : `/pay LAPRAI 500 merci pour les spawners`. Il s'affiche sous
+le virement chez les deux joueurs et se relit dans leur historique et dans `/shmoney journal`, tel qu'il a été écrit (ni
+couleur, ni commande, ni placeholder). La commande est retenue le temps de le vérifier, puis le `/pay` repart sans lui et le
+mot rejoint le virement seulement si celui-ci a lieu. Un montant suivi d'un mot s'écrit sans espace : « 1 500 merci » se
+lirait de deux façons, il est refusé. Un joueur muet (LiteBans) n'écrit pas de mot, un joueur qui ignore celui qui paie
+(SHIgnore) reçoit l'argent sans le mot.
+
+`/money demander <joueur> <montant> [mot]` (ou le bouton « Demander de l'argent » du menu) envoie une demande à un joueur
+connecté. Il la reçoit dans son chat avec trois boutons : **Payer** lance son `/pay`, avec les mêmes règles et la même
+confirmation, **Refuser** prévient l'autre joueur, **Refuser en silence** ne lui dit rien (il voit la demande expirer). Une
+seule demande à la fois vers le même joueur, avec un temps entre deux demandes et après un refus (section `demande`). Une
+demande est retirée juste avant le paiement : elle ne se paie jamais deux fois, et un `/pay` du même montant tapé à la main
+l'éteint aussi.
+
+Le `/pay` et la demande passent en priorité `NORMAL`, après un filtre de texte qui lit les commandes en `LOW` : les
+fenêtres tapent la commande au nom du joueur, leur texte est donc filtré aussi. Chaque petit mot parti lance
+`org.Cry_Legende.sHMoney.api.MotEnvoyeEvent` (`getPlayer()`, `getRecipientName()`, `getMessage()`), pour un plugin qui lit
+les messages privés.
+
+## Détail des ventes
+
+Le plugin qui vend donne lui-même les objets : la section `details` de `sources.yml` nomme l'événement qu'il lance après
+chaque paiement et les méthodes qui donnent le joueur, l'objet, la quantité et le montant. Rien à compiler pour en ajouter
+un. Chaque objet rejoint la ligne du mouvement qui l'a payé (même joueur, même plugin, même sens, dans les 10 secondes),
+jamais pour plus que le montant payé. Les objets d'une ligne sont réunis (44 différents au plus, le reste compté ensemble),
+écrits avec elle (une quinzaine d'octets par objet) et effacés avec elle après `journal.jours-detail` jours. Une ligne sans
+objets le dit : « Détail des objets non gardé ».
 
 ## Historique des banques d'île
 
@@ -82,22 +116,27 @@ Tout se lit en mémoire, sans attendre la base.
 - Obligatoire : `Vault` (et une économie)
 - Optionnelles : `Essentials` (le journal), `PlaceholderAPI` (valeurs d'autres plugins dans les menus, placeholders
   `%shmoney_...%`), `SuperiorSkyblock2` (historique des banques d'île), `SHCoffres` (coffres du joueur), `SHSkins` (têtes
-  des joueurs), `ViaVersion` (version du client pour les dialogues)
+  des joueurs), `SHIgnore` (ni demande ni petit mot d'un joueur ignoré), `LiteBans` (pas de petit mot d'un joueur muet),
+  `ViaVersion` (version du client pour les dialogues), et les plugins nommés dans `details` de `sources.yml`
 
-EssentialsX est lu par réflexion (`LienEssentials`), sans dépendance à la compilation. SuperiorSkyblock2 (`LienIle`, son
-événement des transactions de banque lu par réflexion), SHCoffres (`LienCoffres`), SHSkins (`LienSkins`), PlaceholderAPI
-(`LienPapi`, `ExpansionPapi`) et ViaVersion (`ViaSupport`) sont chacun lus par une seule classe.
+EssentialsX (`LienEssentials`), LiteBans (`Muets`) et les ventes des autres plugins (`LienDetails`) sont lus par réflexion,
+sans dépendance à la compilation. SuperiorSkyblock2 (`LienIle`, son événement des transactions de banque lu par réflexion),
+SHCoffres (`LienCoffres`), SHSkins (`LienSkins`), SHIgnore (`LienIgnore`), PlaceholderAPI (`LienPapi`, `ExpansionPapi`) et
+ViaVersion (`ViaSupport`) sont chacun lus par une seule classe.
 
 ## Commandes
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
 | `/money` | `/bal` | Ouvre le menu de son argent. | `shmoney.use` |
-| `/money <joueur>` | `/bal` | L'argent d'un joueur, dans le chat. | `shmoney.autres` |
+| `/money <joueur>` | `/bal` | L'argent d'un joueur, dans le chat, et des boutons pour le payer ou échanger avec lui. | `shmoney.autres` |
 | `/money banque` | `/is bank logs` | L'historique de la banque de son île (commandes dans `banque.commandes`). | `shmoney.use` |
+| `/money demander [joueur] [montant] [mot]` | `/bal demander` | Demande une somme à un joueur connecté ; il manque quelque chose : une page ou une fenêtre s'ouvre. | `shmoney.demander` |
+| `/money payer [joueur]` | `/bal payer` | Paie la demande de ce joueur (la seule en cours sans pseudo). | `shmoney.demander` |
+| `/money refuser [joueur] [silence]` | `/bal refuser` | Refuse sa demande, en silence avec le dernier mot. | `shmoney.demander` |
 | `/shmoney journal <joueur> [lignes]` | — | Les derniers mouvements d'un joueur et ses totaux sur 30 jours. | `shmoney.admin.journal` |
 | `/shmoney bilan [jours]` | — | L'argent entré et sorti de tout le serveur, par source. | `shmoney.admin.bilan` |
-| `/shmoney statut` | — | Mouvements notés, coût moyen d'un mouvement, plugins sans règle, état de la base. | `shmoney.admin.statut` |
+| `/shmoney statut` | — | Mouvements notés, coût moyen d'un mouvement, plugins sans règle, état de la base, plugins dont les ventes sont détaillées. | `shmoney.admin.statut` |
 | `/shmoney reload` | — | Recharge les quatre fichiers. | `shmoney.admin.reload` |
 
 ## Permissions
@@ -106,6 +145,7 @@ EssentialsX est lu par réflexion (`LienEssentials`), sans dépendance à la com
 |---|---|---|
 | `shmoney.use` | Le menu de `/money`. | `true` |
 | `shmoney.autres` | `/money <joueur>`. | `true` |
+| `shmoney.demander` | `/money demander`, `payer` et `refuser`. | `true` |
 | `shmoney.admin` | Toutes les sous-commandes de `/shmoney`. | `op` |
 | `shmoney.admin.reload` | Recharger les fichiers. | `op` |
 | `shmoney.admin.journal` | Voir le journal d'un joueur. | `op` |
@@ -118,9 +158,9 @@ Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'
 
 <pre>
 plugins/SHMoney/
-├── <a href="src/main/resources/config.yml">config.yml</a>     base de données, journal, banques d'île, envoi d'argent, dialogues, sons
+├── <a href="src/main/resources/config.yml">config.yml</a>     base de données, journal, banques d'île, envoi et demandes d'argent, boutons, dialogues, sons
 ├── <a href="src/main/resources/menus.yml">menus.yml</a>      les pages du menu (cases, icônes, textes, actions)
-├── <a href="src/main/resources/sources.yml">sources.yml</a>    les sources d'argent et quel plugin donne quelle source
+├── <a href="src/main/resources/sources.yml">sources.yml</a>    les sources d'argent, quel plugin donne quelle source et le détail des ventes
 └── <a href="src/main/resources/messages.yml">messages.yml</a>   messages du chat et des dialogues
 </pre>
 
@@ -132,7 +172,7 @@ Java 25 et Maven :
 mvn clean package
 ```
 
-Le jar est généré dans `target/`. SHCoffres et SHSkins viennent de `mvn install` dans leurs dossiers, l'API de
+Le jar est généré dans `target/`. SHCoffres, SHSkins et SHIgnore viennent de `mvn install` dans leurs dossiers, l'API de
 SuperiorSkyblock2 du dépôt Maven de BG Software.
 
 ---

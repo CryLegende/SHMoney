@@ -18,7 +18,8 @@ import java.util.HashSet;
 
 /**
  * sources.yml : les sources d'argent (nom affiché, icône) et la règle qui donne la source d'un mouvement d'après le plugin
- * qui l'a causé. Une règle « Plugin@début.du.nom.de.classe » passe avant la règle du plugin seul.
+ * qui l'a causé. Une règle « Plugin@début.du.nom.de.classe » passe avant la règle du plugin seul. La section « details » dit
+ * quels plugins annoncent les objets de leurs ventes, et comment.
  */
 final class Sources {
 
@@ -46,10 +47,15 @@ final class Sources {
     final String banqueMembre;
     final String banqueCommande;
     final String banqueAncien;
+    /** Les événements qui donnent les objets d'une vente ou d'un achat. */
+    final List<LienDetails.Regle> details;
+    private final Set<String> pluginsAvecDetails = new HashSet<>();
+    private final Set<String> sourcesAvecDetails;
 
     private Sources(Map<String, Source> sources, Map<String, String> parPlugin, Map<String, List<String[]>> parClasse,
                     String inconnu, String sansPlugin, String staff, String envoi, String vente,
-                    String banqueMembre, String banqueCommande, String banqueAncien) {
+                    String banqueMembre, String banqueCommande, String banqueAncien,
+                    List<LienDetails.Regle> details, Set<String> sourcesAvecDetails) {
         this.sources = sources;
         this.parPlugin = parPlugin;
         this.parClasse = parClasse;
@@ -61,6 +67,11 @@ final class Sources {
         this.banqueMembre = banqueMembre;
         this.banqueCommande = banqueCommande;
         this.banqueAncien = banqueAncien;
+        this.details = List.copyOf(details);
+        for (LienDetails.Regle d : details) {
+            pluginsAvecDetails.add(d.plugin().toLowerCase(Locale.ROOT));
+        }
+        this.sourcesAvecDetails = Set.copyOf(sourcesAvecDetails);
     }
 
     static Sources lire(YamlConfiguration y) {
@@ -123,7 +134,27 @@ final class Sources {
         String ancien = verifier(sources, y.getString("cas.banque-ancien", "coffres"), "cas.banque-ancien");
         // dans le .yml, les clés ont la casse des noms de plugins : la recherche, elle, ne dépend pas de la casse
         return new Sources(Collections.unmodifiableMap(sources), parPlugin, parClasse, inconnu, sansPlugin, staff, envoi, vente,
-                membre, commande, ancien);
+                membre, commande, ancien, details(y), new HashSet<>(y.getStringList("details.sources")));
+    }
+
+    private static List<LienDetails.Regle> details(YamlConfiguration y) {
+        List<LienDetails.Regle> out = new ArrayList<>();
+        for (Map<?, ?> m : y.getMapList("details.evenements")) {
+            String ou = "sources.yml : details.evenements n°" + (out.size() + 1);
+            for (String cle : List.of("plugin", "evenement", "sens", "joueur", "objet", "montant")) {
+                if (m.get(cle) == null) {
+                    throw new IllegalArgumentException(ou + ", « " + cle + " » absent");
+                }
+            }
+            String sens = String.valueOf(m.get("sens"));
+            if (!sens.equals("entree") && !sens.equals("sortie")) {
+                throw new IllegalArgumentException(ou + ", sens : entree ou sortie (" + sens + ")");
+            }
+            out.add(new LienDetails.Regle(String.valueOf(m.get("plugin")), String.valueOf(m.get("evenement")), sens.equals("entree"),
+                    String.valueOf(m.get("joueur")), String.valueOf(m.get("objet")),
+                    m.get("quantite") == null ? "" : String.valueOf(m.get("quantite")), String.valueOf(m.get("montant"))));
+        }
+        return out;
     }
 
     private static Source source(String id, ConfigurationSection d) {
@@ -162,6 +193,16 @@ final class Sources {
     boolean connu(String plugin) {
         String p = plugin.toLowerCase(Locale.ROOT);
         return parPlugin.containsKey(p) || parClasse.containsKey(p);
+    }
+
+    /** Vrai si ce plugin annonce les objets de ses ventes. */
+    boolean aDetails(String plugin) {
+        return !plugin.isEmpty() && pluginsAvecDetails.contains(plugin.toLowerCase(Locale.ROOT));
+    }
+
+    /** Vrai si une ligne de cette source a d'habitude ses objets : sans eux, le menu dit qu'ils ne sont pas gardés. */
+    boolean sourceAvecDetails(String id) {
+        return sourcesAvecDetails.contains(id);
     }
 
     Source get(String id) {

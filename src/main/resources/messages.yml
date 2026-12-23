@@ -7,6 +7,21 @@ commande:
 solde:
   autre: "&7&l« &a&lSH &8&l» &e{joueur} &7a &a{montant} SHCoins&7."
   inconnu: "&7&l« &c&lSH &8&l» &7Aucun joueur nommé &e{joueur}&7."
+  # Sous la ligne de /money <joueur>. {boutons} : ceux de config.yml (boutons-solde) que le joueur peut utiliser.
+  ligne-boutons: "&7&l« &7{boutons} &8&l» &7(Cliquez)"
+  separateur: " &8| "
+  boutons:
+    payer: "&aPayer"
+    echanger: "&eÉchanger"
+
+# Le petit mot d'un envoi ou d'une demande d'argent.
+mot:
+  # Sous le message du virement ou de la demande, pour les deux joueurs. {mot} : tel que le joueur l'a écrit.
+  ligne: "&8 • &7« &f{mot} &7»"
+  trop-long: "&7&l« &c&lSH &8&l» &7Rien n'est parti, le mot fait &c{max} caractères &7au plus."
+  muet: "&7&l« &c&lSH &8&l» &7Rien n'est parti, un joueur muet n'écrit pas de mot."
+  # « 1 500 merci » se lit de deux façons (1 500, ou 1 et « 500 merci »).
+  montant-ambigu: "&7&l« &c&lSH &8&l» &7Rien n'est parti, écrivez le montant sans espace."
 
 envoi:
   # /pay à un joueur hors ligne : il le voit à sa prochaine connexion. {joueur}
@@ -24,7 +39,7 @@ envoi:
   confirmer: "&7&l« &6&lSH &8&l» &7Envoyer &a{montant} SHCoins &7à &e{joueur} &7? Cliquez sur Confirmer ou tapez &e{commande}&7."
   bouton-confirmer: "&a&l[Confirmer]"
   # Client sans dialogue (version trop ancienne) : un clic propose /pay dans la barre de chat.
-  sans-dialogue: "&7&l« &a&lSH &8&l» &7Tapez &e/pay <joueur> <montant> &7(50000, 50k ou 1,5M). &8(Cliquez pour l'écrire)"
+  sans-dialogue: "&7&l« &a&lSH &8&l» &7Tapez &e/pay <joueur> <montant> [mot]&7. &8(Cliquez)"
   dialogue:
     lignes:
       - "&7&l« &a&lSkyHand &8&l»"
@@ -32,6 +47,7 @@ envoi:
       - "&7Le montant peut s'écrire 50000, 50k ou 1,5M."
     champ-joueur: "Pseudo du joueur"
     champ-montant: "Montant en SHCoins"
+    champ-mot: "Petit mot (facultatif)"
     valider: "&aEnvoyer"
     annuler: "&cAnnuler"
   # Joueur choisi dans le menu (tête) : seulement le montant.
@@ -40,7 +56,7 @@ envoi:
       - "&7&l« &a&lSkyHand &8&l»"
       - "&fEnvoyer de l'argent à &e{joueur}"
       - "&7Le montant peut s'écrire 50000, 50k ou 1,5M."
-  sans-dialogue-joueur: "&7&l« &a&lSH &8&l» &7Tapez &e/pay {joueur} <montant> &7(50000, 50k ou 1,5M). &8(Cliquez pour l'écrire)"
+  sans-dialogue-joueur: "&7&l« &a&lSH &8&l» &7Tapez &e/pay {joueur} <montant> [mot]&7. &8(Cliquez)"
   erreur-joueur: "&cÉcrivez le pseudo du joueur."
   erreur-inconnu: "&cAucun joueur nommé {joueur}."
   erreur-soi-meme: "&cVous ne pouvez pas vous envoyer d'argent."
@@ -53,20 +69,56 @@ envoi:
     valider: "&aConfirmer"
     annuler: "&cAnnuler"
 
-cheque:
-  # Commande de SHWithdraw lancée par le joueur, et mot qui demande tout son argent.
-  commande: cheque
-  mot-tout: tout
-  sans-dialogue: "&7&l« &a&lSH &8&l» &7Tapez &e/cheque <montant> &7(ou /cheque all). &8(Cliquez pour l'écrire)"
+# /money demander : un joueur demande une somme à un autre, qui la paie d'un clic.
+demande:
+  # À celui qui demande, puis à celui qui reçoit. {joueur} : l'autre joueur.
+  envoyee: "&7&l« &a&lSH &8&l» &7Demande de &a{montant} SHCoins &7envoyée à &a{joueur}&7."
+  recue: "&7&l« &e&lSH &8&l» &e{joueur} &7vous demande &e{montant} SHCoins&7."
+  # Les trois boutons, pour celui qui reçoit. « silence » : l'autre joueur verra seulement que sa demande a expiré.
+  ligne-boutons: "&7&l« &7{boutons} &8&l» &7(Cliquez)"
+  separateur: " &8| "
+  boutons:
+    payer: "&aPayer"
+    refuser: "&cRefuser"
+    silence: "&7Refuser en silence"
+  refusee: "&7&l« &e&lSH &8&l» &7Demande de &e{joueur} &7refusée."
+  refusee-silence: "&7&l« &e&lSH &8&l» &7Demande de &e{joueur} &7refusée en silence."
+  refusee-par: "&7&l« &c&lSH &8&l» &c{joueur} &7refuse votre demande de &c{montant} SHCoins&7."
+  expiree: "&7&l« &e&lSH &8&l» &7Votre demande à &e{joueur} &7a expiré."
+  # Payer ou refuser une demande qui n'est plus là.
+  aucune: "&7&l« &c&lSH &8&l» &7Vous n'avez reçu aucune demande d'argent."
+  aucune-de: "&7&l« &c&lSH &8&l» &7La demande de &c{joueur} &7n'est plus valable."
+  plusieurs: "&7&l« &c&lSH &8&l» &7Vous avez plusieurs demandes, ajoutez le pseudo."
+  fonds: "&7&l« &c&lSH &8&l» &7Il vous manque &c{manque} SHCoins&7."
+  # La demande ne part pas.
+  absent: "&7&l« &c&lSH &8&l» &7Aucun joueur connecté nommé &c{joueur}&7."
+  soi-meme: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas vous demander de l'argent."
+  ne-recoit-pas: "&7&l« &c&lSH &8&l» &c{joueur} &7ne reçoit pas vos demandes."
+  vous-ignorez: "&7&l« &6&lSH &8&l» &7Vous ignorez &6{joueur}&7, retirez-le de &6[/ignore]&7."
+  montant-illisible: "&7&l« &c&lSH &8&l» &7Ce montant ne se lit pas. Écrivez 50000, 50k ou 1,5M."
+  deja-envoyee: "&7&l« &c&lSH &8&l» &7Votre demande à &c{joueur} &7est encore en cours."
+  attente: "&7&l« &c&lSH &8&l» &7Attendez &c{secondes} s &7avant une autre demande."
+  repos: "&7&l« &c&lSH &8&l» &7Attendez &c{minutes} min &7pour redemander à &c{joueur}&7."
+  trop-recues: "&7&l« &c&lSH &8&l» &c{joueur} &7a déjà trop de demandes en attente."
+  # Client sans dialogue (version trop ancienne) : un clic propose la commande dans la barre de chat.
+  sans-dialogue: "&7&l« &a&lSH &8&l» &7Tapez &e/money demander <joueur> <montant>&7. &8(Cliquez)"
+  sans-dialogue-joueur: "&7&l« &a&lSH &8&l» &7Tapez &e/money demander {joueur} <montant>&7. &8(Cliquez)"
+  # Les champs sont ceux de envoi.dialogue.
   dialogue:
     lignes:
-      - "&7&l« &a&lSkyHand &8&l»"
-      - "&fFaire un chèque"
-      - "&7Le chèque est un objet à donner ou à vendre (5 % de frais). Écrivez « tout » pour tout votre argent."
-    champ-montant: "Montant en SHCoins"
-    valider: "&aFaire le chèque"
+      - "&7&l« &e&lSkyHand &8&l»"
+      - "&fDemander de l'argent"
+      - "&7Le joueur la reçoit dans son chat et paie d'un clic."
+    valider: "&aDemander"
     annuler: "&cAnnuler"
-  erreur-montant: "&cCe montant ne se lit pas. Écrivez par exemple 50000, 50k ou 1,5M."
+  # Joueur choisi dans le menu (tête) : le montant et le petit mot.
+  dialogue-montant:
+    lignes:
+      - "&7&l« &e&lSkyHand &8&l»"
+      - "&fDemander de l'argent à &e{joueur}"
+      - "&7Il la reçoit dans son chat et paie d'un clic."
+  erreur-absent: "&cAucun joueur connecté nommé {joueur}."
+  erreur-soi-meme: "&cVous ne pouvez pas vous demander de l'argent."
 
 dialogue:
   expire: "&7&l« &c&lSH &8&l» &7Cette fenêtre a expiré, rouvrez-la depuis /money."
@@ -101,18 +153,21 @@ temps:
 admin:
   usage: "&7&l« &6&lSH &8&l» &7Usage &e/shmoney <{sous}>"
   usage-journal: "&7&l« &6&lSH &8&l» &7Usage &e/shmoney journal <joueur> [lignes]"
-  erreur-base: "&7&l« &c&lSH &8&l» &7Base de données injoignable, réessaie dans un instant."
+  erreur-base: "&7&l« &c&lSH &8&l» &7Base injoignable, réessayez dans un instant."
   journal-titre: "&7&l« &e&lSH &8&l» &7Journal de &e{joueur} &8({nombre} lignes, la plus récente en bas)"
   journal-entree: "&8{quand} &a+{montant} &7{source}{detail}{nombre} &8→ {solde}"
   journal-sortie: "&8{quand} &c-{montant} &7{source}{detail}{nombre} &8→ {solde}"
   # Ajoutés à {detail} et {nombre} de journal-entree et journal-sortie quand la ligne en a.
   journal-detail: " ({detail})"
+  journal-mot: " « {mot} »"
   journal-nombre: " ×{nombre}"
   journal-total: "&7  {source} &8sur 30 jours &a+{entrees} &c-{sorties}"
   bilan-titre: "&7&l« &e&lSH &8&l» &7Argent du serveur sur &e{jours} jours&7, par source"
   bilan-ligne: "&7  {source} &a+{entrees} &c-{sorties} &8= &f{net} &8({nombre} mouvements)"
   bilan-total: "&7  Total &a+{entrees} &c-{sorties} &8= &f{net}"
   statut: "&7&l« &e&lSH &8&l» &7{mouvements} mouvements notés depuis le démarrage, &e{cout} µs &7chacun en moyenne ({recents} depuis le statut précédent, &e{cout-recents} µs&7). EssentialsX branché {essentials}, coffres {coffres}. File {attente}, dernière écriture il y a {ecriture} s, erreur {erreur}. Plugins sans règle {sans-regle}."
+  # Les plugins qui donnent les objets de leurs ventes, et les objets annoncés sans paiement retrouvé.
+  statut-details: "&7&l« &e&lSH &8&l» &7Détail des ventes branché sur {plugins}, {objets} objets notés, {perdus} sans vente retrouvée."
   statut-banque: "&7&l« &e&lSH &8&l» &7Banques d'île, écoute branchée {branchee}, {mouvements} mouvements notés depuis le démarrage, &e{cout} µs &7chacun ({recents} depuis le statut précédent, &e{cout-recents} µs&7). Ancien historique {reprise}. Plugins sans règle {sans-regle}."
   # {essentials}, {coffres} et {branchee} de statut.
   oui: "oui"

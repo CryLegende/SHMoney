@@ -104,6 +104,13 @@ class SourcesTest {
             }
         }
         assertEquals(45, Menus.cases(m.getConfigurationSection(Menus.HISTORIQUE), "cases").size());
+        // une ligne garde MAX objets et, au-delà, une entrée qui réunit les autres : tout tient dans la page
+        assertEquals(Objets.MAX + 1, Menus.cases(m.getConfigurationSection(Menus.DETAIL), "cases").size());
+        for (String cle : List.of("historique.source", "historique.filtre", "sources.toutes", "sources.retour", "detail.resume",
+                "detail.retour", "detail.vide", "demander.info", "demander.ecrire", "demander.vide")) {
+            int c = m.getInt(cle + ".case", -1);
+            assertTrue(c >= 0 && c < 54, cle);
+        }
         assertEquals(28, Menus.cases(m.getConfigurationSection(Menus.GAINS), "cases").size());
         ConfigurationSection b = m.getConfigurationSection(Menus.BANQUE);
         assertEquals(36, Menus.cases(b, "cases").size());
@@ -134,8 +141,69 @@ class SourcesTest {
         assertEquals("is bank logs", Reglages.commande("/IS  bank   Logs "));
         assertEquals("banque", r.banqueMotMoney);
         for (String cle : List.of("solde.autre", "envoi.confirmer", "banque.sans-ile", "banque.sans-limite", "temps.minutes",
-                "temps.jour-aujourdhui", "temps.jour-hier", "temps.jour-date", "admin.statut", "admin.statut-banque", "cheque.commande")) {
+                "temps.jour-aujourdhui", "temps.jour-hier", "temps.jour-date", "admin.statut", "admin.statut-banque")) {
             assertTrue(msg.getString(cle) != null, cle);
         }
+        assertEquals(40, r.motLongueur);
+        assertEquals(120_000L, r.demandeMs);
+        assertEquals(List.of("payer", "echanger"), r.boutonsSolde.stream().map(Reglages.Bouton::id).toList());
+        for (Reglages.Bouton b : r.boutonsSolde) {
+            assertTrue(msg.getString("solde.boutons." + b.id()) != null, b.id());
+        }
+        assertEquals("", r.boutonsSolde.get(1).permissionAbsent(), "pas d'échange avec un joueur absent");
+        // les fenêtres : mêmes textes pour un envoi et une demande
+        for (String genre : List.of("envoi", "demande")) {
+            for (String cle : List.of("dialogue.lignes", "dialogue.valider", "dialogue.annuler", "dialogue-montant.lignes", "sans-dialogue",
+                    "sans-dialogue-joueur", "erreur-soi-meme")) {
+                assertTrue(msg.get(genre + "." + cle) != null, genre + "." + cle);
+            }
+        }
+    }
+
+    /** Chaque clé écrite dans le code existe dans messages.yml ou config.yml. */
+    @Test
+    void clesDuCode() throws Exception {
+        YamlConfiguration msg = fichier("messages.yml");
+        YamlConfiguration config = fichier("config.yml");
+        java.util.regex.Pattern cle = java.util.regex.Pattern.compile(
+                "\"((?:commande|solde|mot|envoi|demande|dialogue|banque|historique|menu|temps|admin|absence|sons|journal)\\.[a-z0-9-]+(?:\\.[a-z0-9-]+)*)\"");
+        int n = 0;
+        for (File f : java.util.Objects.requireNonNull(new File("src/main/java/org/Cry_Legende/sHMoney").listFiles((d, x) -> x.endsWith(".java")))) {
+            java.util.regex.Matcher m = cle.matcher(java.nio.file.Files.readString(f.toPath()));
+            while (m.find()) {
+                n++;
+                assertTrue(msg.get(m.group(1)) != null || config.get(m.group(1)) != null, f.getName() + " : " + m.group(1));
+            }
+        }
+        assertTrue(n > 60, n + " clés");
+    }
+
+    @Test
+    void detailDesVentes() {
+        Sources s = Sources.lire(fichier("sources.yml"));
+        assertTrue(s.aDetails("SHShop"));
+        assertTrue(s.aDetails("shauctions"));
+        assertFalse(s.aDetails("SHCoffres"));
+        assertFalse(s.aDetails(""));
+        assertTrue(s.sourceAvecDetails("boutique"));
+        assertFalse(s.sourceAvecDetails("mobs"));
+        assertEquals(4, s.details.size());
+        LienDetails.Regle vente = s.details.get(0);
+        assertTrue(vente.entree());
+        assertEquals("getQuantite", vente.quantite());
+        assertEquals("", s.details.get(2).quantite(), "sans quantite : celle de l'objet");
+        assertFalse(s.details.get(3).entree());
+        for (LienDetails.Regle r : s.details) {
+            assertTrue(s.connu(r.plugin()), r.plugin());
+        }
+    }
+
+    @Test
+    void detailMalEcrit() throws Exception {
+        YamlConfiguration y = fichier("sources.yml");
+        y.set("details.evenements", List.of(java.util.Map.of("plugin", "SHShop", "evenement", "x.Y", "sens", "les deux", "joueur", "a",
+                "objet", "b", "montant", "c")));
+        IllegalArgumentException e = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> Sources.lire(y));
+        assertTrue(e.getMessage().contains("sens"), e.getMessage());
     }
 }

@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import java.math.BigDecimal;
 import java.time.DateTimeException;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +40,19 @@ final class Reglages {
     final Set<String> commandesEnvoi;
     final String motConfirmer;
     final String commandeMenu;
+    /** Longueur d'un petit mot ; 0 = pas de petit mot. */
+    final int motLongueur;
+
+    final long demandeMs;
+    final long demandeAttenteMs;
+    final long demandeReposMs;
+    final int demandeRecuesMax;
+
+    /** Un bouton sous la ligne de /money <joueur> : la commande, la permission si l'autre joueur est connecté, celle s'il ne l'est pas. */
+    record Bouton(String id, String commande, String permission, String permissionAbsent) {
+    }
+
+    final List<Bouton> boutonsSolde;
 
     final boolean dialoguesActifs;
     final int protocoleMin;
@@ -59,6 +73,7 @@ final class Reglages {
     final Son sonClic;
     final Son sonOk;
     final Son sonErreur;
+    final Son sonDemande;
 
     private Reglages(YamlConfiguration c) {
         try {
@@ -89,6 +104,25 @@ final class Reglages {
         motConfirmer = c.getString("envoi.mot-confirmer", "confirmer").toLowerCase(Locale.ROOT);
         String menu = c.getString("envoi.commande-du-menu", "pay").trim();
         commandeMenu = menu.startsWith("/") ? menu.substring(1) : menu.isEmpty() ? "pay" : menu;
+        motLongueur = Math.max(0, Math.min(Base.MOT_MAX, c.getInt("envoi.mot-longueur", Base.MOT_MAX)));
+
+        demandeMs = Math.max(10, c.getInt("demande.duree-secondes", 120)) * 1000L;
+        demandeAttenteMs = Math.max(0, c.getInt("demande.attente-secondes", 30)) * 1000L;
+        demandeReposMs = Math.max(0, c.getInt("demande.repos-minutes", 10)) * 60_000L;
+        demandeRecuesMax = Math.max(1, c.getInt("demande.recues-max", 3));
+
+        List<Bouton> boutons = new ArrayList<>();
+        ConfigurationSection b = c.getConfigurationSection("boutons-solde");
+        if (b != null) {
+            for (String id : b.getKeys(false)) {
+                String commande = commandeTapee(b.getString(id + ".commande", ""));
+                if (!commande.isEmpty()) {
+                    boutons.add(new Bouton(id, commande, b.getString(id + ".permission", "").trim(),
+                            b.getString(id + ".permission-absent", "").trim()));
+                }
+            }
+        }
+        boutonsSolde = List.copyOf(boutons);
 
         dialoguesActifs = c.getBoolean("dialogues.actif", true);
         protocoleMin = c.getInt("dialogues.min-protocol", 771);
@@ -116,6 +150,13 @@ final class Reglages {
         sonClic = son(c.getConfigurationSection("sons.clic"), "item.book.page_turn", 0.8f, 1f);
         sonOk = son(c.getConfigurationSection("sons.ok"), "entity.experience_orb.pickup", 0.7f, 1.2f);
         sonErreur = son(c.getConfigurationSection("sons.erreur"), "block.note_block.bass", 0.8f, 0.7f);
+        sonDemande = son(c.getConfigurationSection("sons.demande"), "block.note_block.pling", 0.6f, 1.5f);
+    }
+
+    /** Une commande écrite avec ou sans son /, telle qu'un joueur la lance. */
+    private static String commandeTapee(String texte) {
+        String t = texte.trim();
+        return t.startsWith("/") ? t.substring(1).trim() : t;
     }
 
     /** Une commande tapée, comparable : sans le /, en minuscules, les espaces en trop retirés. */

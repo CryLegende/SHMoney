@@ -66,6 +66,37 @@ final class Textes {
         }
     }
 
+    /**
+     * Pose à la place de {nom} un texte écrit par un joueur, tel quel : ni couleur, ni commande cliquable, ni placeholder. À
+     * faire en dernier, sur un texte déjà mis en forme.
+     */
+    static Component poser(Component c, String nom, String valeur) {
+        return c.replaceText(TextReplacementConfig.builder().matchLiteral("{" + nom + "}").replacement(Component.text(valeur)).build());
+    }
+
+    /** Envoie « cle » avec un petit mot à la place de {mot} ({@link #poser}). */
+    void envoyerMot(CommandSender a, String cle, String mot) {
+        String texte = texte(cle);
+        if (!texte.isEmpty()) {
+            a.sendMessage(poser(chat(texte), "mot", mot));
+        }
+    }
+
+    /** Des boutons cliquables sur une ligne : « ligne » avec {boutons} remplacé par les boutons, séparés par « separateur ». */
+    Component boutons(String ligne, String separateur, List<Component> boutons) {
+        Component entre = chat(separateur);
+        Component tous = Component.empty();
+        for (int i = 0; i < boutons.size(); i++) {
+            tous = i == 0 ? tous.append(boutons.get(i)) : tous.append(entre).append(boutons.get(i));
+        }
+        return chat(ligne).replaceText(TextReplacementConfig.builder().matchLiteral("{boutons}").replacement(tous).build());
+    }
+
+    /** Un bouton de chat : son texte, la commande lancée au clic. */
+    Component bouton(String texte, String commande) {
+        return chat(texte).clickEvent(ClickEvent.runCommand("/" + commande));
+    }
+
     /** Un message de chat : couleurs, et chaque [/commande] devient la commande cliquable (sans les crochets). */
     Component chat(String texte) {
         Component c = LEGACY.deserialize(texte);

@@ -26,18 +26,25 @@ import java.util.regex.Pattern;
  * <ul>
  *     <li>{@code banque} : les dépôts et retraits des banques d'île, par joueur ou une ligne par jour pour une source
  *     automatique ; {@code reperes} : les dates retenues une fois pour toutes (reprise de l'ancien historique).</li>
- *     <li>{@code lignes} : les mouvements d'argent d'un joueur, ceux d'une même source réunis s'ils se suivent de près.</li>
+ *     <li>{@code lignes} : les mouvements d'argent d'un joueur, ceux d'une même source réunis s'ils se suivent de près, avec le
+ *     petit mot d'un envoi et les objets d'une vente ({@link Objets}).</li>
  *     <li>{@code totaux} : par joueur, par jour et par source, ce qui est entré et sorti.</li>
  * </ul>
  * Toutes les tables ont la même collation, posée à la création (une base peut avoir une autre collation par défaut).
  */
 final class Base {
 
+    /** Longueur d'un petit mot en base. */
+    static final int MOT_MAX = 40;
     private static final Pattern PREFIXE = Pattern.compile("[A-Za-z0-9_]{0,32}");
     private static final String TABLE = " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci";
 
-    /** Une ligne du journal. */
-    record LigneLue(long debut, long fin, String source, String detail, double montant, int nombre, double solde) {
+    /**
+     * Une ligne du journal. « detaillee » : elle a ses objets, donnés par « objets » tant qu'elle n'est pas en base (numéro 0),
+     * à lire avec son numéro ensuite.
+     */
+    record LigneLue(long id, long debut, long fin, String source, String detail, String mot, double montant, int nombre, double solde,
+                    boolean detaillee, List<Objets.Objet> objets) {
     }
 
     /** Ce qu'un joueur a gagné (g) et dépensé (d) dans une source, aujourd'hui, sur 7 et sur 30 jours. */
@@ -97,6 +104,10 @@ final class Base {
                     + "solde DECIMAL(20,2) NOT NULL,"
                     + "KEY joueur_fin (joueur, fin),"
                     + "KEY fin (fin))" + TABLE);
+            // ajoutées à la fin de la table : immédiat, les lignes déjà là ne sont pas réécrites
+            s.executeUpdate("ALTER TABLE " + lignes
+                    + " ADD COLUMN IF NOT EXISTS mot VARCHAR(" + MOT_MAX + ") NOT NULL DEFAULT '',"
+                    + " ADD COLUMN IF NOT EXISTS objets BLOB NULL");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS " + totaux + " ("
                     + "joueur CHAR(36) NOT NULL,"
                     + "jour DATE NOT NULL,"
@@ -291,7 +302,7 @@ final class Base {
             try {
                 if (!nouvelles.isEmpty()) {
                     try (PreparedStatement ps = co.prepareStatement("INSERT INTO " + lignes
-                            + " (joueur, debut, fin, source, detail, montant, nombre, solde) VALUES (?,?,?,?,?,?,?,?)")) {
+                            + " (joueur, debut, fin, source, detail, montant, nombre, solde, mot, objets) VALUES (?,?,?,?,?,?,?,?,?,?)")) {
                         for (Journal.Ligne l : nouvelles) {
                             ps.setString(1, l.joueur.toString());
                             ps.setLong(2, l.debut);
@@ -301,6 +312,8 @@ final class Base {
                             ps.setBigDecimal(6, BigDecimal.valueOf(l.montant).setScale(2, java.math.RoundingMode.HALF_UP));
                             ps.setInt(7, l.nombre);
                             ps.setBigDecimal(8, BigDecimal.valueOf(l.solde).setScale(2, java.math.RoundingMode.HALF_UP));
+                            ps.setString(9, l.mot.length() > MOT_MAX ? l.mot.substring(0, MOT_MAX) : l.mot);
+                            ps.setBytes(10, l.objets == null ? null : l.objets.encoder());
                             ps.addBatch();
                         }
                         ps.executeBatch();
@@ -334,24 +347,44 @@ final class Base {
         }
     }
 
-    /** Les lignes d'un joueur, plus récentes d'abord ; filtre 1 = entrées, -1 = sorties, 0 = tout. */
-    List<LigneLue> lignes(UUID joueur, int filtre, int nombre, long depuis) throws SQLException {
+    /** Les lignes d'un joueur, plus récentes d'abord ; filtre 1 = entrées, -1 = sorties, 0 = tout ; une source, ou null. */
+    List<LigneLue> lignes(UUID joueur, int filtre, String quelle, int nombre, long depuis) throws SQLException {
         String signe = filtre > 0 ? " AND montant > 0" : filtre < 0 ? " AND montant < 0" : "";
         List<LigneLue> out = new ArrayList<>();
         try (Connection co = source.getConnection();
-             PreparedStatement ps = co.prepareStatement("SELECT debut, fin, source, detail, montant, nombre, solde FROM " + lignes
-                     + " WHERE joueur = ? AND fin >= ?" + signe + " ORDER BY fin DESC LIMIT ?")) {
-            ps.setString(1, joueur.toString());
-            ps.setLong(2, depuis);
-            ps.setInt(3, nombre);
+             PreparedStatement ps = co.prepareStatement("SELECT id, debut, fin, source, detail, mot, montant, nombre, solde,"
+                     + " objets IS NOT NULL FROM " + lignes + " WHERE joueur = ? AND fin >= ?" + signe
+                     + (quelle == null ? "" : " AND source = ?") + " ORDER BY fin DESC LIMIT ?")) {
+            int i = 1;
+            ps.setString(i++, joueur.toString());
+            ps.setLong(i++, depuis);
+            if (quelle != null) {
+                ps.setString(i++, quelle);
+            }
+            ps.setInt(i, nombre);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    out.add(new LigneLue(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4),
-                            rs.getBigDecimal(5).doubleValue(), rs.getInt(6), rs.getBigDecimal(7).doubleValue()));
+                    out.add(new LigneLue(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5), rs.getString(6),
+                            rs.getBigDecimal(7).doubleValue(), rs.getInt(8), rs.getBigDecimal(9).doubleValue(), rs.getBoolean(10), null));
                 }
             }
         }
         return out;
+    }
+
+    /** Les objets d'une ligne de ce joueur, vide s'il n'y en a pas. */
+    List<Objets.Objet> objets(UUID joueur, long ligne) throws SQLException {
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("SELECT objets FROM " + lignes + " WHERE id = ? AND joueur = ?")) {
+            ps.setLong(1, ligne);
+            ps.setString(2, joueur.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                byte[] octets = rs.next() ? rs.getBytes(1) : null;
+                return octets == null ? List.of() : Objets.decoder(octets);
+            } catch (IllegalArgumentException e) {
+                throw new SQLException("ligne " + ligne + " : " + e.getMessage(), e);
+            }
+        }
     }
 
     /** Les joueurs à qui ce joueur a envoyé de l'argent (détail des lignes d'envoi), du plus récent au plus ancien : {nom, quand}. */

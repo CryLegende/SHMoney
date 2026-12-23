@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHMoney;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
@@ -15,7 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * /money et /bal : sans argument le menu, avec un pseudo l'argent de ce joueur. /shmoney : administration.
+ * /money et /bal : sans argument le menu, avec un pseudo l'argent de ce joueur et des boutons pour le payer ou échanger avec
+ * lui, avec « demander », « payer » ou « refuser » une demande d'argent. /shmoney : administration.
  */
 final class Commandes implements CommandExecutor, TabCompleter {
 
@@ -54,6 +56,10 @@ final class Commandes implements CommandExecutor, TabCompleter {
             plugin.menus().ouvrir(p, Menus.BANQUE, 0, 0);
             return true;
         }
+        if (sender instanceof Player p && ServiceDemandes.SOUS_COMMANDES.contains(args[0].toLowerCase(Locale.ROOT))) {
+            plugin.demandes().commande(p, args);
+            return true;
+        }
         if (!sender.hasPermission("shmoney.autres")) {
             t.envoyer(sender, "commande.permission");
             return true;
@@ -65,7 +71,31 @@ final class Commandes implements CommandExecutor, TabCompleter {
         }
         double solde = plugin.economie() == null ? 0 : plugin.economie().getBalance(cible);
         t.envoyer(sender, "solde.autre", "joueur", cible.getName(), "montant", Montants.nombre(solde));
+        if (sender instanceof Player p && !cible.getUniqueId().equals(p.getUniqueId())) {
+            boutons(p, cible);
+        }
         return true;
+    }
+
+    /** Les boutons de config.yml (boutons-solde) que ce joueur peut utiliser avec celui qu'il regarde, sur une ligne. */
+    private void boutons(Player p, OfflinePlayer cible) {
+        Textes t = plugin.textes();
+        Player la = cible.getPlayer();
+        boolean present = la != null && p.canSee(la);
+        List<Component> boutons = new ArrayList<>();
+        for (Reglages.Bouton b : plugin.reglages().boutonsSolde) {
+            String permission = present ? b.permission() : b.permissionAbsent();
+            String texte = t.texte("solde.boutons." + b.id());
+            // une commande retirée du serveur retire son bouton
+            if (texte.isEmpty() || (permission.isEmpty() ? !present : !p.hasPermission(permission))
+                    || Bukkit.getCommandMap().getCommand(b.commande().split(" ", 2)[0].toLowerCase(Locale.ROOT)) == null) {
+                continue;
+            }
+            boutons.add(t.bouton(texte, b.commande().replace("{joueur}", String.valueOf(cible.getName()))));
+        }
+        if (!boutons.isEmpty()) {
+            p.sendMessage(t.boutons(t.texte("solde.ligne-boutons"), t.texte("solde.separateur"), boutons));
+        }
     }
 
     /** Joueur connecté (début du pseudo accepté) ou déjà venu, ou null. */
@@ -114,7 +144,7 @@ final class Commandes implements CommandExecutor, TabCompleter {
             return;
         }
         int nombre = args.length > 2 ? entier(args[2], 15) : 15;
-        plugin.journal().instantane(cible.getUniqueId(), 0, 0, Math.max(1, Math.min(100, nombre))).whenComplete((i, e) ->
+        plugin.journal().instantane(cible.getUniqueId(), 0, null, 0, Math.max(1, Math.min(100, nombre))).whenComplete((i, e) ->
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     if (e != null || i == null) {
                         t.envoyer(s, "admin.erreur-base");
@@ -124,13 +154,17 @@ final class Commandes implements CommandExecutor, TabCompleter {
                     t.envoyer(s, "admin.journal-titre", "joueur", cible.getName(), "nombre", String.valueOf(i.lignes().size()));
                     for (int k = i.lignes().size() - 1; k >= 0; k--) {
                         Base.LigneLue l = i.lignes().get(k);
-                        t.envoyer(s, l.montant() > 0 ? "admin.journal-entree" : "admin.journal-sortie",
+                        String ligne = t.texte(l.montant() > 0 ? "admin.journal-entree" : "admin.journal-sortie",
                                 "quand", t.quand(l.fin(), plugin.reglages().fuseau),
                                 "montant", Montants.nombre(Math.abs(l.montant())),
                                 "source", sources.get(l.source()).nom(),
-                                "detail", l.detail().isEmpty() ? "" : t.texte("admin.journal-detail", "detail", l.detail()),
+                                "detail", (l.detail().isEmpty() ? "" : t.texte("admin.journal-detail", "detail", l.detail()))
+                                        + (l.mot().isEmpty() ? "" : t.texte("admin.journal-mot")),
                                 "nombre", l.nombre() > 1 ? t.texte("admin.journal-nombre", "nombre", String.valueOf(l.nombre())) : "",
                                 "solde", Montants.nombre(l.solde()));
+                        if (!ligne.isEmpty()) {
+                            s.sendMessage(Textes.poser(t.chat(ligne), "mot", l.mot()));
+                        }
                     }
                     for (Map.Entry<String, Base.Totaux> e2 : i.totaux().entrySet()) {
                         Base.Totaux x = e2.getValue();
@@ -179,6 +213,9 @@ final class Commandes implements CommandExecutor, TabCompleter {
                 "recents", e[6], "cout-recents", e[7],
                 "ecriture", e[4], "erreur", e[5].isEmpty() ? "-" : e[5],
                 "essentials", plugin.essentialsBranche() ? oui : non, "coffres", plugin.coffresDisponibles() ? oui : non);
+        java.util.Set<String> vendeurs = plugin.details().branches();
+        t.envoyer(s, "admin.statut-details", "plugins", vendeurs.isEmpty() ? "-" : String.join(", ", vendeurs), "objets", e[8],
+                "perdus", e[9]);
         String[] b = plugin.banque().etat();
         t.envoyer(s, "admin.statut-banque", "mouvements", b[0], "cout", b[1], "recents", b[2], "cout-recents", b[3],
                 "sans-regle", b[4], "branchee", Boolean.parseBoolean(b[5]) ? oui : non, "reprise", b[6]);
@@ -207,6 +244,9 @@ final class Commandes implements CommandExecutor, TabCompleter {
             }
             return out;
         }
+        if (sender instanceof Player p && p.hasPermission("shmoney.demander")) {
+            demandes(p, args, out);
+        }
         if (args.length == 1 && sender.hasPermission("shmoney.autres")) {
             joueurs(sender, args[0], out);
         }
@@ -215,6 +255,24 @@ final class Commandes implements CommandExecutor, TabCompleter {
             out.add(plugin.reglages().banqueMotMoney);
         }
         return out;
+    }
+
+    /** « /money demander » et un joueur connecté ; « payer » et « refuser » (seulement avec une demande en cours) et son auteur. */
+    private void demandes(Player p, String[] args, List<String> out) {
+        String debut = args[args.length - 1].toLowerCase(Locale.ROOT);
+        List<String> demandeurs = plugin.demandes().demandeurs(p);
+        if (args.length == 1) {
+            for (String mot : ServiceDemandes.SOUS_COMMANDES) {
+                if (mot.startsWith(debut) && (mot.equals(ServiceDemandes.DEMANDER) || !demandeurs.isEmpty())) {
+                    out.add(mot);
+                }
+            }
+        } else if (args.length == 2 && args[0].equalsIgnoreCase(ServiceDemandes.DEMANDER)) {
+            joueurs(p, args[1], out);
+            out.remove(p.getName());
+        } else if (args.length == 2 && ServiceDemandes.SOUS_COMMANDES.contains(args[0].toLowerCase(Locale.ROOT))) {
+            demandeurs.stream().filter(n -> n.toLowerCase(Locale.ROOT).startsWith(debut)).forEach(out::add);
+        }
     }
 
     private static void joueurs(CommandSender sender, String debut, List<String> out) {

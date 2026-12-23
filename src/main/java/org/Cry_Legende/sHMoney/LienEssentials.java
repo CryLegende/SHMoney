@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Seule classe qui touche à EssentialsX, par réflexion (aucune dépendance à la compilation) : chaque changement de solde
  * (UserBalanceUpdateEvent, ancien et nouveau solde, cause) part au journal avec sa source ; l'événement de transaction
- * d'un /pay donne le nom de l'autre joueur aux deux lignes.
+ * d'un /pay donne le nom de l'autre joueur, et le petit mot s'il y en a un, aux deux lignes.
  */
 final class LienEssentials implements Listener {
 
@@ -100,6 +100,7 @@ final class LienEssentials implements Listener {
             UUID id = p.getUniqueId();
             String source;
             String detail = "";
+            String causePar = "";
             boolean envoi = "COMMAND_PAY".equals(c);
             if (envoi) {
                 source = sources.envoi;
@@ -111,6 +112,7 @@ final class LienEssentials implements Listener {
                         detail = plugin.attribution().commandeRecente(id);
                     }
                 } else {
+                    causePar = o.plugin();
                     source = sources.source(o.plugin(), o.classes());
                     if (source.equals(sources.inconnu) && !sources.connu(o.plugin())) {
                         detail = o.plugin();
@@ -120,7 +122,7 @@ final class LienEssentials implements Listener {
                     }
                 }
             }
-            Journal.Mouvement m = new Journal.Mouvement(id, System.currentTimeMillis(), delta, apres.doubleValue(), source, detail);
+            Journal.Mouvement m = new Journal.Mouvement(id, System.currentTimeMillis(), delta, apres.doubleValue(), source, causePar, detail);
             if (envoi) {
                 envois.put(id, m);
             }
@@ -137,26 +139,38 @@ final class LienEssentials implements Listener {
             Player payeur = source == null ? null : (Player) appeler(source, "getPlayer");
             String nomCible = recu == null ? null : String.valueOf(appeler(recu, "getName"));
             Object idCible = recu == null ? null : appeler(recu, "getUUID");
+            Journal.Mouvement sortie = null;
             if (payeur != null && nomCible != null) {
-                Journal.Mouvement m = envois.remove(payeur.getUniqueId());
-                if (m != null && System.currentTimeMillis() - m.quand < 2000) {
-                    m.detail = nomCible;
+                sortie = recent(payeur.getUniqueId());
+                if (sortie != null) {
+                    sortie.detail = nomCible;
                 }
             }
             if (idCible instanceof UUID u && payeur != null) {
-                Journal.Mouvement m = envois.remove(u);
-                if (m != null && System.currentTimeMillis() - m.quand < 2000) {
-                    m.detail = payeur.getName();
+                Journal.Mouvement entree = recent(u);
+                if (entree != null) {
+                    entree.detail = payeur.getName();
+                }
+                if (!(appeler(e, "getAmount") instanceof BigDecimal montant) || montant.signum() <= 0) {
+                    return;
                 }
                 // Destinataire hors ligne : prévenu à sa prochaine connexion, celui qui envoie le sait
-                if (Bukkit.getPlayer(u) == null && appeler(e, "getAmount") instanceof BigDecimal montant && montant.signum() > 0) {
+                if (Bukkit.getPlayer(u) == null) {
                     plugin.journal().absence(u, payeur.getName(), montant.doubleValue());
                     plugin.textes().envoyer(payeur, "envoi.hors-ligne", "joueur", nomCible);
                 }
+                plugin.demandes().payee(payeur.getUniqueId(), u, montant);
+                plugin.envoi().vire(payeur, u, nomCible, montant, sortie, entree);
             }
         } catch (Throwable t) {
             plugin.getLogger().warning("Journal : transaction illisible (" + t + ").");
         }
+    }
+
+    /** Le mouvement que ce joueur vient d'avoir par /pay, une seule fois. */
+    private Journal.Mouvement recent(UUID joueur) {
+        Journal.Mouvement m = envois.remove(joueur);
+        return m != null && System.currentTimeMillis() - m.quand < 2000 ? m : null;
     }
 
     /** Appelle une méthode publique sans argument de l'objet (classe d'EssentialsX), retenue par classe et par nom. */

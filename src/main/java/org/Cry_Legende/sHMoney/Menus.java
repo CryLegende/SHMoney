@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHMoney;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -43,24 +44,40 @@ final class Menus implements Listener {
     static final String GAGNER = "gagner";
     static final String MONNAIES = "monnaies";
     static final String ENVOYER = "envoyer";
+    static final String DEMANDER = "demander";
     static final String BANQUE = "banque";
+    /** Choix d'une source pour l'historique. */
+    static final String SOURCES = "sources";
+    /** Les objets d'une ligne de l'historique. */
+    static final String DETAIL = "detail";
 
-    /** Un menu ouvert : sa page, son état et l'action de chaque case. */
+    /**
+     * Où en est le joueur : la page, son numéro, son filtre (entrées, sorties) et la source gardée (null : toutes). Les pages
+     * ouvertes depuis l'historique gardent les siens, pour y revenir au même endroit.
+     */
+    private record Vue(String page, int numero, int filtre, String source) {
+    }
+
+    /** Les données lues pour remplir une page ; chaque page n'a que les siennes. */
+    private record Donnees(Journal.Instantane journal, List<String> recents, UUID ile, Banque.Vue banque, Base.LigneLue ligne,
+                           List<Objets.Objet> objets) {
+        static final Donnees AUCUNE = new Donnees(null, List.of(), null, null, null, List.of());
+
+        static Donnees journal(Journal.Instantane i) {
+            return new Donnees(i, List.of(), null, null, null, List.of());
+        }
+    }
+
+    /** Un menu ouvert : ce qu'il montre et l'action de chaque case. */
     private static final class Ecran implements InventoryHolder {
         final UUID joueur;
-        final String page;
-        int numero;
-        int filtre;
-        /** Page banque : l'île dont l'historique est montré. */
-        UUID ile;
+        Vue vue;
+        Donnees donnees;
         Inventory inventaire;
         final Map<Integer, List<String>> actions = new HashMap<>();
 
-        Ecran(UUID joueur, String page, int numero, int filtre) {
+        Ecran(UUID joueur) {
             this.joueur = joueur;
-            this.page = page;
-            this.numero = numero;
-            this.filtre = filtre;
         }
 
         @Override
@@ -69,10 +86,10 @@ final class Menus implements Listener {
         }
     }
 
-    /** Valeurs d'un remplissage : {cle} -> texte, conditions [si:cle]. */
-    private record Valeurs(Map<String, String> textes, Map<String, Boolean> conditions) {
+    /** Valeurs d'un remplissage : {cle} -> texte, conditions [si:cle], et le petit mot de {mot}, montré tel quel. */
+    private record Valeurs(Map<String, String> textes, Map<String, Boolean> conditions, String mot) {
         static Valeurs vide() {
-            return new Valeurs(new HashMap<>(), new HashMap<>());
+            return new Valeurs(new HashMap<>(), new HashMap<>(), "");
         }
     }
 
@@ -113,6 +130,13 @@ final class Menus implements Listener {
 
     /** Ouvre une page (ou la remplit de nouveau si elle est déjà ouverte), après lecture des données du joueur. */
     void ouvrir(Player p, String page, int numero, int filtre) {
+        ouvrir(p, new Vue(page, numero, filtre, null));
+    }
+
+    private void ouvrir(Player p, Vue vue) {
+        String page = vue.page();
+        int numero = vue.numero();
+        int filtre = vue.filtre();
         ConfigurationSection s = page(page);
         if (s == null) {
             plugin.getLogger().warning("menus.yml : page « " + page + " » absente.");
@@ -131,7 +155,7 @@ final class Menus implements Listener {
                     plugin.getLogger().warning("Menu banque de " + p.getName() + " : " + e);
                 }
                 if (plugin.isEnabled()) {
-                    Bukkit.getScheduler().runTask(plugin, () -> afficher(p, page, numero, filtre, null, List.of(), ile, b));
+                    Bukkit.getScheduler().runTask(plugin, () -> afficher(p, vue, new Donnees(null, List.of(), ile, b, null, List.of())));
                 }
             });
             return;
@@ -140,63 +164,81 @@ final class Menus implements Listener {
             plugin.journal().destinataires(p.getUniqueId(), plugin.sources().envoi, Math.max(0, s.getInt("recents", 9)))
                     .whenComplete((l, e) -> {
                         if (plugin.isEnabled()) {
-                            Bukkit.getScheduler().runTask(plugin, () -> afficher(p, page, numero, filtre, null, l == null ? List.of() : l, null, null));
+                            Bukkit.getScheduler().runTask(plugin, () -> afficher(p, vue,
+                                    new Donnees(null, l == null ? List.of() : l, null, null, null, List.of())));
                         }
                     });
             return;
         }
         int parPage = HISTORIQUE.equals(page) ? cases(s, "cases").size() : ACCUEIL.equals(page) ? 3 : 0;
         int debut = HISTORIQUE.equals(page) ? numero * parPage : 0;
-        boolean totaux = ACCUEIL.equals(page) || GAINS.equals(page);
+        boolean totaux = ACCUEIL.equals(page) || GAINS.equals(page) || SOURCES.equals(page);
         if (parPage == 0 && !totaux) {
-            Bukkit.getScheduler().runTask(plugin, () -> afficher(p, page, numero, filtre, null, List.of(), null, null));
+            Bukkit.getScheduler().runTask(plugin, () -> afficher(p, vue, Donnees.AUCUNE));
             return;
         }
-        plugin.journal().instantane(p.getUniqueId(), HISTORIQUE.equals(page) ? filtre : 0, debut, parPage)
+        boolean historique = HISTORIQUE.equals(page);
+        plugin.journal().instantane(p.getUniqueId(), historique ? filtre : 0, historique ? vue.source() : null, debut, parPage)
                 .whenComplete((i, e) -> {
                     if (e != null) {
                         plugin.getLogger().warning("Menu " + page + " de " + p.getName() + " : " + e);
                     }
                     if (plugin.isEnabled()) {
-                        Bukkit.getScheduler().runTask(plugin, () -> afficher(p, page, numero, filtre, i, List.of(), null, null));
+                        Bukkit.getScheduler().runTask(plugin, () -> afficher(p, vue, Donnees.journal(i)));
                     }
                 });
     }
 
-    private void afficher(Player p, String page, int numero, int filtre, Journal.Instantane i, List<String> recents,
-                          UUID ile, Banque.Vue vue) {
+    /** Les objets d'une ligne de l'historique : déjà là si elle n'est pas encore en base, lus en base sinon. */
+    private void ouvrirDetail(Player p, Vue origine, Base.LigneLue ligne) {
+        Vue vue = new Vue(DETAIL, origine.numero(), origine.filtre(), origine.source());
+        if (ligne.objets() != null) {
+            Bukkit.getScheduler().runTask(plugin, () -> afficher(p, vue, new Donnees(null, List.of(), null, null, ligne, ligne.objets())));
+            return;
+        }
+        plugin.journal().objets(p.getUniqueId(), ligne.id()).whenComplete((objets, e) -> {
+            if (e != null) {
+                plugin.getLogger().warning("Détail d'une vente de " + p.getName() + " : " + e);
+            }
+            if (plugin.isEnabled()) {
+                Bukkit.getScheduler().runTask(plugin, () -> afficher(p, vue,
+                        new Donnees(null, List.of(), null, null, ligne, objets == null ? List.of() : objets)));
+            }
+        });
+    }
+
+    private void afficher(Player p, Vue vue, Donnees d) {
         if (!p.isOnline()) {
             return;
         }
-        ConfigurationSection s = page(page);
+        ConfigurationSection s = page(vue.page());
         if (s == null) {
             return;
         }
         Ecran ecran = null;
         Inventory haut = p.getOpenInventory().getTopInventory();
-        if (haut.getHolder(false) instanceof Ecran ouvert && ouvert.page.equals(page)
+        if (haut.getHolder(false) instanceof Ecran ouvert && ouvert.vue.page().equals(vue.page())
                 && haut.getSize() == Math.max(1, Math.min(6, s.getInt("lignes", 6))) * 9) {
             ecran = ouvert;
-            ecran.numero = numero;
-            ecran.filtre = filtre;
         }
         boolean nouveau = ecran == null;
-        Valeurs v = valeursAccueil(p, i);
+        Valeurs v = valeursAccueil(p, d.journal());
         if (nouveau) {
-            ecran = new Ecran(p.getUniqueId(), page, numero, filtre);
+            ecran = new Ecran(p.getUniqueId());
             ecran.inventaire = Bukkit.createInventory(ecran, Math.max(1, Math.min(6, s.getInt("lignes", 6))) * 9,
                     Textes.objet(remplir(p, s.getString("titre", ""), v)));
         }
-        ecran.ile = ile;
-        remplir(p, ecran, s, i, v, recents, vue);
+        ecran.vue = vue;
+        ecran.donnees = d;
+        remplir(p, ecran, s, v);
         if (nouveau) {
             p.openInventory(ecran.inventaire);
         }
     }
 
-    private void remplir(Player p, Ecran ecran, ConfigurationSection s, Journal.Instantane i, Valeurs v, List<String> recents,
-                         Banque.Vue vue) {
+    private void remplir(Player p, Ecran ecran, ConfigurationSection s, Valeurs v) {
         Inventory inv = ecran.inventaire;
+        Donnees d = ecran.donnees;
         inv.clear();
         ecran.actions.clear();
         Material accent = Material.matchMaterial(global("accent", "GRAY_STAINED_GLASS_PANE"));
@@ -233,15 +275,18 @@ final class Menus implements Listener {
                 }
             }
         }
-        switch (ecran.page) {
-            case HISTORIQUE -> historique(p, ecran, s, i);
-            case GAINS -> gains(p, ecran, s, i, v);
+        switch (ecran.vue.page()) {
+            case HISTORIQUE -> historique(p, ecran, s, d.journal());
+            case SOURCES -> sources(p, ecran, s, d.journal());
+            case DETAIL -> detail(p, ecran, s, d.ligne(), d.objets());
+            case GAINS -> gains(p, ecran, s, d.journal(), v);
             case GAGNER -> objets(p, ecran, s.getConfigurationSection("objets"), v, palier(p));
-            case ENVOYER -> envoyer(p, ecran, s, v, recents);
-            case BANQUE -> banque(p, ecran, s, vue);
+            case ENVOYER -> joueurs(p, ecran, s, v, d.recents(), "[payer]", "[envoyer]");
+            case DEMANDER -> joueurs(p, ecran, s, v, List.of(), "[demander]", "[demander]");
+            case BANQUE -> banque(p, ecran, s, d.banque());
             default -> objets(p, ecran, s.getConfigurationSection("objets"), v, 0);
         }
-        if (!ACCUEIL.equals(ecran.page)) {
+        if (!ACCUEIL.equals(ecran.vue.page())) {
             // une page peut avoir son propre retour (case, objet et actions) ; sinon le retour commun vers l'accueil
             ConfigurationSection propre = s.getConfigurationSection("retour");
             if (propre != null) {
@@ -283,32 +328,32 @@ final class Menus implements Listener {
             Base.LigneLue x = lignes.get(k);
             Sources.Source src = sources.get(x.source());
             boolean entree = x.montant() > 0;
-            Valeurs v = Valeurs.vide();
-            v.textes().put("montant", Montants.nombre(Math.abs(x.montant())));
-            v.textes().put("source", src.nom());
-            v.textes().put("nombre", String.valueOf(x.nombre()));
-            v.textes().put("quand", t.quand(x.fin(), plugin.reglages().fuseau));
-            v.textes().put("solde", Montants.nombre(x.solde()));
+            Valeurs v = valeursLigne(x, src);
             String detail = x.detail();
             if (!detail.isEmpty() && src.id().equals(sources.envoi)) {
                 detail = t.texte(entree ? "historique.recu-de" : "historique.envoye-a", "joueur", detail);
             }
             v.textes().put("detail", detail);
             v.conditions().put("detail", !detail.isEmpty());
-            v.conditions().put("plusieurs", x.nombre() > 1);
+            v.conditions().put("mot", !x.mot().isEmpty());
+            v.conditions().put("objets", x.detaillee());
+            v.conditions().put("sans-objets", !x.detaillee() && sources.sourceAvecDetails(x.source()));
             ItemStack it = new ItemStack(src.materiau());
             ItemMeta m = it.getItemMeta();
             m.displayName(Textes.objet(remplir(p, l == null ? "" : l.getString(entree ? "nom-entree" : "nom-sortie", ""), v)));
-            m.lore(Textes.objets(lignes(p, l == null ? List.of() : l.getStringList("lore"), v)));
+            m.lore(description(p, l == null ? List.of() : l.getStringList("lore"), v));
             m.addItemFlags(ItemFlag.values());
             it.setItemMeta(m);
             ecran.inventaire.setItem(cases.get(k), it);
+            if (x.detaillee()) {
+                ecran.actions.put(cases.get(k), List.of("[detail] " + k));
+            }
         }
         Valeurs v = Valeurs.vide();
         if (lignes.isEmpty()) {
             poser(p, ecran, s.getConfigurationSection(i != null && i.horsLigne() ? "indisponible" : "vide"), v, List.of());
         }
-        if (ecran.numero > 0) {
+        if (ecran.vue.numero() > 0) {
             poser(p, ecran, s.getConfigurationSection("precedent"), v, List.of("[precedent]"));
         }
         if (i != null && i.suite()) {
@@ -316,19 +361,127 @@ final class Menus implements Listener {
         }
         ConfigurationSection f = s.getConfigurationSection("filtre");
         if (f != null) {
-            String etat = ecran.filtre > 0 ? "entrees" : ecran.filtre < 0 ? "sorties" : "tout";
+            String etat = ecran.vue.filtre() > 0 ? "entrees" : ecran.vue.filtre() < 0 ? "sorties" : "tout";
             ConfigurationSection e = f.getConfigurationSection(etat);
             if (e != null) {
                 poser(p, ecran, e, f.getInt("case", -1), v, List.of("[filtre]"));
             }
         }
+        // le choix de la source : le bouton prend le nom et l'icône de celle qui est gardée
+        ConfigurationSection c = sousSection(s, HISTORIQUE, "source");
+        if (c != null) {
+            Sources.Source gardee = ecran.vue.source() == null ? null : sources.get(ecran.vue.source());
+            v.textes().put("source", gardee == null ? "" : gardee.nom());
+            int place = c.getInt("case", -1);
+            poser(p, ecran, c.getConfigurationSection(gardee == null ? "toutes" : "une"), place, v, List.of("[page] " + SOURCES));
+            if (gardee != null && place >= 0 && place < ecran.inventaire.getSize()) {
+                ItemStack it = ecran.inventaire.getItem(place);
+                if (it != null) {
+                    ecran.inventaire.setItem(place, it.withType(gardee.materiau()));
+                }
+            }
+        }
+    }
+
+    /** Ce que disent les deux côtés d'une ligne du journal : son montant, sa source, quand, en combien de fois. */
+    private Valeurs valeursLigne(Base.LigneLue x, Sources.Source src) {
+        Valeurs v = new Valeurs(new HashMap<>(), new HashMap<>(), x.mot());
+        v.textes().put("montant", Montants.nombre(Math.abs(x.montant())));
+        v.textes().put("source", src.nom());
+        v.textes().put("nombre", String.valueOf(x.nombre()));
+        v.textes().put("quand", plugin.textes().quand(x.fin(), plugin.reglages().fuseau));
+        v.textes().put("solde", Montants.nombre(x.solde()));
+        v.conditions().put("entree", x.montant() > 0);
+        v.conditions().put("plusieurs", x.nombre() > 1);
+        return v;
+    }
+
+    /** Le choix d'une source pour l'historique : toutes, puis celles qui ont bougé en 30 jours, la plus grosse d'abord. */
+    private void sources(Player p, Ecran ecran, ConfigurationSection s, Journal.Instantane i) {
+        List<Integer> cases = cases(s, "cases");
+        List<Map.Entry<String, Base.Totaux>> liste = new ArrayList<>();
+        for (Map.Entry<String, Base.Totaux> e : (i == null ? Map.<String, Base.Totaux>of() : i.totaux()).entrySet()) {
+            if (e.getValue().gains[2] >= 0.01 || e.getValue().depenses[2] >= 0.01) {
+                liste.add(e);
+            }
+        }
+        liste.sort(Comparator.comparingDouble((Map.Entry<String, Base.Totaux> e) -> e.getValue().gains[2] + e.getValue().depenses[2]).reversed());
+        poser(p, ecran, s.getConfigurationSection("toutes"), Valeurs.vide(), List.of("[source]"));
+        ConfigurationSection modele = s.getConfigurationSection("source");
+        for (int k = 0; k < liste.size() && k < cases.size(); k++) {
+            Sources.Source src = plugin.sources().get(liste.get(k).getKey());
+            Base.Totaux x = liste.get(k).getValue();
+            Valeurs v = Valeurs.vide();
+            v.textes().put("source", src.nom());
+            v.textes().put("entrees", Montants.nombre(x.gains[2]));
+            v.textes().put("sorties", Montants.nombre(x.depenses[2]));
+            v.conditions().put("entrees", x.gains[2] >= 0.01);
+            v.conditions().put("sorties", x.depenses[2] >= 0.01);
+            poser(ecran, cases.get(k), modele(p, modele, new ItemStack(src.materiau()), v), List.of("[source] " + src.id()));
+        }
+        if (liste.isEmpty()) {
+            poser(p, ecran, s.getConfigurationSection(i != null && i.horsLigne() ? "indisponible" : "vide"), Valeurs.vide(), List.of());
+        }
     }
 
     /**
-     * Choix du joueur à qui envoyer de l'argent : ceux à qui on en a déjà envoyé d'abord (connectés ou non), puis les joueurs
-     * connectés que l'on voit, par ordre alphabétique. Un clic demande le montant.
+     * Les objets d'une ligne, chacun avec sa quantité et son prix. Le nom d'un objet ordinaire est laissé au client, qui le
+     * traduit ; un nom donné par un joueur est montré tel quel, sans passer par les placeholders.
      */
-    private void envoyer(Player p, Ecran ecran, ConfigurationSection s, Valeurs v, List<String> recents) {
+    private void detail(Player p, Ecran ecran, ConfigurationSection s, Base.LigneLue ligne, List<Objets.Objet> objets) {
+        List<Integer> cases = cases(s, "cases");
+        Sources.Source src = plugin.sources().get(ligne.source());
+        boolean entree = ligne.montant() > 0;
+        ConfigurationSection modele = s.getConfigurationSection("objet");
+        double note = 0;
+        int k = 0;
+        for (Objets.Objet o : objets) {
+            note += o.montant();
+            if (k >= cases.size()) {
+                continue;
+            }
+            Valeurs v = Valeurs.vide();
+            v.textes().put("quantite", Montants.nombre(o.quantite()));
+            v.textes().put("montant", Montants.nombre(o.montant()));
+            v.textes().put("unite", Montants.nombre(o.montant() / Math.max(1, o.quantite())));
+            v.conditions().put("entree", entree);
+            v.conditions().put("plusieurs", o.quantite() > 1);
+            ItemStack it;
+            if (o.autres()) {
+                it = modele(p, s.getConfigurationSection("autres"), null, v);
+            } else {
+                Material matiere = Material.matchMaterial(o.matiere());
+                it = new ItemStack(matiere != null && matiere.isItem() ? matiere : Material.PAPER);
+                ItemMeta m = it.getItemMeta();
+                if (!o.nom().isEmpty()) {
+                    m.displayName(Textes.objet(o.nom()));
+                }
+                m.lore(description(p, modele == null ? List.of() : modele.getStringList("lore"), v));
+                m.addItemFlags(ItemFlag.values());
+                it.setItemMeta(m);
+            }
+            poser(ecran, cases.get(k++), it, List.of());
+        }
+        Valeurs v = valeursLigne(ligne, src);
+        double reste = Math.abs(ligne.montant()) - note;
+        v.textes().put("reste", Montants.nombre(Math.max(0, reste)));
+        // en dessous, ce n'est que l'arrondi des prix
+        v.conditions().put("reste", reste > Math.max(0.05, Math.abs(ligne.montant()) * 0.001));
+        ConfigurationSection resume = s.getConfigurationSection("resume");
+        if (resume != null) {
+            poser(ecran, resume.getInt("case", -1), modele(p, resume, new ItemStack(src.materiau()), v), List.of());
+        }
+        if (objets.isEmpty()) {
+            poser(p, ecran, s.getConfigurationSection("vide"), v, List.of());
+        }
+    }
+
+    /**
+     * Choix d'un joueur : ceux à qui on a déjà envoyé de l'argent d'abord (connectés ou non), puis les joueurs connectés que
+     * l'on voit, par ordre alphabétique. Un clic sur une tête lance « action » avec son pseudo, le bouton pour écrire un
+     * pseudo lance « ecrire ».
+     */
+    private void joueurs(Player p, Ecran ecran, ConfigurationSection s, Valeurs v, List<String> recents, String action, String ecrire) {
         List<Integer> cases = cases(s, "cases");
         Map<String, Player> enLigne = new HashMap<>();
         List<String> noms = new ArrayList<>();
@@ -353,7 +506,7 @@ final class Menus implements Listener {
             }
         }
         int parPage = Math.max(1, cases.size());
-        int debut = ecran.numero * parPage;
+        int debut = ecran.vue.numero() * parPage;
         ConfigurationSection t = s.getConfigurationSection("joueur");
         for (int k = 0; debut + k < noms.size() && k < cases.size(); k++) {
             String nom = noms.get(debut + k);
@@ -377,19 +530,19 @@ final class Menus implements Listener {
             sm.addItemFlags(ItemFlag.values());
             it.setItemMeta(sm);
             ecran.inventaire.setItem(cases.get(k), it);
-            ecran.actions.put(cases.get(k), List.of("[payer] " + (o != null ? o.getName() : nom)));
+            ecran.actions.put(cases.get(k), List.of(action + " " + (o != null ? o.getName() : nom)));
         }
         if (noms.isEmpty()) {
             poser(p, ecran, s.getConfigurationSection("vide"), v, List.of());
         }
-        if (ecran.numero > 0) {
+        if (ecran.vue.numero() > 0) {
             poser(p, ecran, s.getConfigurationSection("precedent"), v, List.of("[precedent]"));
         }
         if (debut + cases.size() < noms.size()) {
             poser(p, ecran, s.getConfigurationSection("suivant"), v, List.of("[suivant]"));
         }
         poser(p, ecran, s.getConfigurationSection("info"), v, List.of());
-        poser(p, ecran, s.getConfigurationSection("ecrire"), v, List.of("[envoyer]"));
+        poser(p, ecran, s.getConfigurationSection("ecrire"), v, List.of(ecrire));
     }
 
     /**
@@ -451,7 +604,7 @@ final class Menus implements Listener {
         if (lignes.isEmpty()) {
             poser(p, ecran, s.getConfigurationSection(vue != null && vue.horsLigne() ? "indisponible" : "vide"), v, List.of());
         }
-        if (ecran.numero > 0) {
+        if (ecran.vue.numero() > 0) {
             poser(p, ecran, s.getConfigurationSection("precedent"), v, List.of("[precedent]"));
         }
         if (vue != null && vue.suite()) {
@@ -459,7 +612,7 @@ final class Menus implements Listener {
         }
         ConfigurationSection f = s.getConfigurationSection("filtre");
         if (f != null) {
-            ConfigurationSection e = f.getConfigurationSection(ecran.filtre == 1 ? "membres" : ecran.filtre == 2 ? "auto" : "tout");
+            ConfigurationSection e = f.getConfigurationSection(ecran.vue.filtre() == 1 ? "membres" : ecran.vue.filtre() == 2 ? "auto" : "tout");
             if (e != null) {
                 poser(p, ecran, e, f.getInt("case", -1), v, List.of("[filtre]"));
             }
@@ -472,7 +625,8 @@ final class Menus implements Listener {
 
     /** Le bilan de la banque : la ligne {sources} de la description devient le bloc « source » de chaque source qui a bougé en 30 jours. */
     private void bilan(Player p, Ecran ecran, ConfigurationSection b, Banque.Vue vue, Valeurs v) {
-        java.math.BigDecimal solde = ecran.ile == null || !plugin.ileDisponible() ? null : LienIle.solde(ecran.ile);
+        UUID ile = ecran.donnees.ile();
+        java.math.BigDecimal solde = ile == null || !plugin.ileDisponible() ? null : LienIle.solde(ile);
         v.textes().put("banque", Montants.nombre(solde == null ? 0 : solde.doubleValue()));
         Map<String, Base.Totaux> bilan = vue == null ? Map.of() : vue.bilan();
         List<Map.Entry<String, Base.Totaux>> liste = new ArrayList<>();
@@ -561,7 +715,7 @@ final class Menus implements Listener {
     }
 
     private void gains(Player p, Ecran ecran, ConfigurationSection s, Journal.Instantane i, Valeurs total) {
-        boolean entrees = ecran.filtre >= 0;
+        boolean entrees = ecran.vue.filtre() >= 0;
         List<Integer> cases = cases(s, "cases");
         Map<String, Base.Totaux> totaux = i == null ? Map.of() : i.totaux();
         List<Map.Entry<String, Base.Totaux>> liste = new ArrayList<>();
@@ -590,6 +744,7 @@ final class Menus implements Listener {
             m.addItemFlags(ItemFlag.values());
             it.setItemMeta(m);
             ecran.inventaire.setItem(cases.get(k), it);
+            ecran.actions.put(cases.get(k), List.of("[source] " + so.id()));
         }
         if (liste.isEmpty()) {
             poser(p, ecran, s.getConfigurationSection(i != null && i.horsLigne() ? "indisponible" : "vide"), total, List.of());
@@ -711,10 +866,16 @@ final class Menus implements Listener {
     }
 
     private void poser(Player p, Ecran ecran, ConfigurationSection o, int place, Valeurs v, List<String> actions) {
-        if (o == null || place < 0 || place >= ecran.inventaire.getSize()) {
+        if (o != null) {
+            poser(ecran, place, objet(p, o, v), actions);
+        }
+    }
+
+    private static void poser(Ecran ecran, int place, ItemStack it, List<String> actions) {
+        if (place < 0 || place >= ecran.inventaire.getSize()) {
             return;
         }
-        ecran.inventaire.setItem(place, objet(p, o, v));
+        ecran.inventaire.setItem(place, it);
         if (!actions.isEmpty()) {
             ecran.actions.put(place, actions);
         } else {
@@ -736,13 +897,41 @@ final class Menus implements Listener {
         }
         ItemMeta m = it.getItemMeta();
         m.displayName(Textes.objet(remplir(p, o.getString("nom", ""), v)));
-        m.lore(Textes.objets(lignes(p, o.getStringList("lore"), v)));
+        m.lore(description(p, o.getStringList("lore"), v));
         m.addItemFlags(ItemFlag.values());
         if (o.getBoolean("brillant", false)) {
             m.setEnchantmentGlintOverride(true);
         }
         it.setItemMeta(m);
         return it;
+    }
+
+    /** Un objet d'après son modèle, avec son icône (null : celle du modèle). */
+    private ItemStack modele(Player p, ConfigurationSection o, ItemStack icone, Valeurs v) {
+        if (o == null) {
+            return icone != null ? icone : new ItemStack(Material.PAPER);
+        }
+        ItemStack it = objet(p, o, v);
+        return icone == null ? it : it.withType(icone.getType());
+    }
+
+    /** Une description prête : {mot} y est posé en dernier, tel que le joueur l'a écrit. */
+    private List<Component> description(Player p, List<String> brutes, Valeurs v) {
+        List<Component> l = Textes.objets(lignes(p, brutes, v));
+        if (!v.mot().isEmpty()) {
+            l.replaceAll(c -> Textes.poser(c, "mot", v.mot()));
+        }
+        return l;
+    }
+
+    /** Une partie d'une page de menus.yml, ou celle du jar quand le fichier du serveur date d'avant elle. */
+    private ConfigurationSection sousSection(ConfigurationSection s, String page, String cle) {
+        ConfigurationSection x = s.getConfigurationSection(cle);
+        if (x != null) {
+            return x;
+        }
+        ConfigurationSection j = jar.getConfigurationSection(page);
+        return j == null ? null : j.getConfigurationSection(cle);
     }
 
     /** Les lignes d'une description, sans celles dont la condition [si:x] / [sinon:x] n'est pas remplie. */
@@ -860,6 +1049,7 @@ final class Menus implements Listener {
 
     private void agir(Player p, Ecran ecran, String action) {
         Reglages r = plugin.reglages();
+        Vue vue = ecran.vue;
         String a = action.toLowerCase(Locale.ROOT);
         if (a.startsWith("[joueur]")) {
             String cmd = action.substring("[joueur]".length()).trim();
@@ -871,32 +1061,49 @@ final class Menus implements Listener {
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd.replace("{joueur}", p.getName()));
         } else if (a.startsWith("[page]")) {
             r.sonClic.jouer(p);
-            ouvrir(p, action.substring("[page]".length()).trim(), 0, GAINS.equals(action.substring("[page]".length()).trim()) ? 1 : 0);
+            String page = action.substring("[page]".length()).trim();
+            // le choix de la source revient à l'historique avec le même filtre
+            ouvrir(p, SOURCES.equals(page) ? new Vue(SOURCES, 0, vue.filtre(), vue.source()) : new Vue(page, 0, GAINS.equals(page) ? 1 : 0, null));
         } else if (a.equals("[accueil]")) {
             r.sonClic.jouer(p);
             ouvrir(p, ACCUEIL, 0, 0);
+        } else if (a.equals("[historique]")) {
+            r.sonClic.jouer(p);
+            ouvrir(p, new Vue(HISTORIQUE, vue.numero(), vue.filtre(), vue.source()));
+        } else if (a.startsWith("[source]")) {
+            r.sonClic.jouer(p);
+            String source = action.substring("[source]".length()).trim();
+            int filtre = !GAINS.equals(vue.page()) ? vue.filtre() : vue.filtre() >= 0 ? 1 : -1;
+            ouvrir(p, new Vue(HISTORIQUE, 0, filtre, source.isEmpty() ? null : source));
+        } else if (a.startsWith("[detail]")) {
+            r.sonClic.jouer(p);
+            ouvrirDetail(p, vue, ecran.donnees.journal().lignes().get(Integer.parseInt(action.substring("[detail]".length()).trim())));
         } else if (a.equals("[precedent]")) {
             r.sonClic.jouer(p);
-            ouvrir(p, ecran.page, Math.max(0, ecran.numero - 1), ecran.filtre);
+            ouvrir(p, new Vue(vue.page(), Math.max(0, vue.numero() - 1), vue.filtre(), vue.source()));
         } else if (a.equals("[suivant]")) {
             r.sonClic.jouer(p);
-            ouvrir(p, ecran.page, ecran.numero + 1, ecran.filtre);
+            ouvrir(p, new Vue(vue.page(), vue.numero() + 1, vue.filtre(), vue.source()));
         } else if (a.equals("[filtre]")) {
             r.sonClic.jouer(p);
-            int suivant = BANQUE.equals(ecran.page) ? (ecran.filtre + 1) % 3 : ecran.filtre == 0 ? 1 : ecran.filtre > 0 ? -1 : 0;
-            ouvrir(p, ecran.page, 0, suivant);
+            int suivant = BANQUE.equals(vue.page()) ? (vue.filtre() + 1) % 3 : vue.filtre() == 0 ? 1 : vue.filtre() > 0 ? -1 : 0;
+            ouvrir(p, new Vue(vue.page(), 0, suivant, vue.source()));
         } else if (a.equals("[mode]")) {
             r.sonClic.jouer(p);
-            ouvrir(p, ecran.page, 0, ecran.filtre >= 0 ? -1 : 1);
+            ouvrir(p, vue.page(), 0, vue.filtre() >= 0 ? -1 : 1);
         } else if (a.equals("[envoyer]")) {
             r.sonClic.jouer(p);
-            plugin.envoi().ouvrir(p, null, "", "");
+            plugin.fenetres().envoyer(p, null);
         } else if (a.startsWith("[payer]")) {
             r.sonClic.jouer(p);
-            plugin.envoi().ouvrirMontant(p, action.substring("[payer]".length()).trim(), null, "");
-        } else if (a.equals("[cheque]")) {
+            plugin.fenetres().envoyer(p, action.substring("[payer]".length()).trim());
+        } else if (a.startsWith("[demander]")) {
             r.sonClic.jouer(p);
-            plugin.envoi().ouvrirCheque(p, null, "");
+            String joueur = action.substring("[demander]".length()).trim();
+            plugin.fenetres().demander(p, joueur.isEmpty() ? null : joueur);
+        } else if (a.equals("[cheque]")) {
+            // écriture d'avant « [joueur] cheque », gardée pour un menus.yml qui l'a encore
+            agir(p, ecran, "[joueur] cheque");
         } else if (a.equals("[fermer]")) {
             p.closeInventory();
         }

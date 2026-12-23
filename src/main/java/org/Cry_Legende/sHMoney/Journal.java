@@ -23,57 +23,84 @@ import java.util.logging.Level;
 /**
  * Le journal de l'argent. Un changement de solde (n'importe quel fil) entre dans une file ; un seul fil, celui du journal,
  * la vide chaque seconde, réunit les mouvements d'une même source qui se suivent de près en une ligne, compte les totaux par
- * jour et écrit le tout en base toutes les quelques secondes. Ce même fil répond aux menus : rien n'est partagé.
+ * jour et écrit le tout en base toutes les quelques secondes. Ce même fil répond aux menus : rien n'est partagé. Les objets
+ * d'une vente, annoncés par le plugin juste après le paiement, passent par la même file et rejoignent la ligne payée.
  */
 final class Journal {
 
-    /** Un changement de solde. Le détail peut être complété juste après (l'autre joueur d'un /pay). */
-    static final class Mouvement {
+    /** Ce qui entre dans la file, dans l'ordre des faits. */
+    sealed interface Entree {
+        long quand();
+    }
+
+    /** Un changement de solde. Le détail et le petit mot peuvent être complétés juste après (l'autre joueur d'un /pay). */
+    static final class Mouvement implements Entree {
         final UUID joueur;
         final long quand;
         final double montant;
         final double solde;
         final String source;
+        /** Plugin qui l'a causé, vide si c'est EssentialsX lui-même. */
+        final String plugin;
         volatile String detail;
+        volatile String mot = "";
 
-        Mouvement(UUID joueur, long quand, double montant, double solde, String source, String detail) {
+        Mouvement(UUID joueur, long quand, double montant, double solde, String source, String plugin, String detail) {
             this.joueur = joueur;
             this.quand = quand;
             this.montant = montant;
             this.solde = solde;
             this.source = source;
+            this.plugin = plugin;
             this.detail = detail == null ? "" : detail;
+        }
+
+        @Override
+        public long quand() {
+            return quand;
         }
     }
 
-    /** Une ligne du journal : des mouvements de même sens, même source et même détail, qui se suivent. */
+    /** Un objet vendu (entrée d'argent) ou acheté (sortie), annoncé par le plugin qui vient de payer ou d'encaisser. */
+    record Vendu(UUID joueur, long quand, String plugin, boolean entree, String matiere, String nom, long quantite,
+                 double montant) implements Entree {
+    }
+
+    /** Une ligne du journal : des mouvements de même sens, même source, même détail et même petit mot, qui se suivent. */
     static final class Ligne {
         final UUID joueur;
         final String source;
         final String detail;
+        final String mot;
         final long debut;
         long fin;
         double montant;
         int nombre;
         double solde;
+        /** Les objets vendus ou achetés, null si le plugin n'en a donné aucun. */
+        Objets objets;
+        /** Vrai une fois en base : la ligne ne change plus. */
+        boolean ecrite;
 
-        Ligne(UUID joueur, String source, String detail, long debut) {
+        Ligne(UUID joueur, String source, String detail, String mot, long debut) {
             this.joueur = joueur;
             this.source = source;
             this.detail = detail;
+            this.mot = mot;
             this.debut = debut;
             this.fin = debut;
         }
 
         Base.LigneLue lue() {
-            return new Base.LigneLue(debut, fin, source, detail, montant, nombre, solde);
+            return new Base.LigneLue(0, debut, fin, source, detail, mot, montant, nombre, solde, objets != null,
+                    objets == null ? null : objets.liste());
         }
     }
 
     record CleTotal(UUID joueur, LocalDate jour, String source) {
     }
 
-    private record CleLigne(UUID joueur, String source, String detail, boolean entree) {
+    private record CleLigne(UUID joueur, String source, String detail, String mot, boolean entree) {
     }
 
     /** Ce qu'un menu montre : une page de lignes (plus récentes d'abord), s'il y en a d'autres, les totaux par source. */
@@ -81,7 +108,7 @@ final class Journal {
     }
 
     private final SHMoney plugin;
-    private final ConcurrentLinkedQueue<Mouvement> entrants = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<Entree> entrants = new ConcurrentLinkedQueue<>();
     private final ScheduledExecutorService fil = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "SHMoney-journal");
         t.setDaemon(true);
@@ -90,11 +117,14 @@ final class Journal {
     // seulement sur le fil du journal
     private final Map<CleLigne, Ligne> ouvertes = new HashMap<>();
     private final List<Ligne> fermees = new ArrayList<>();
+    private final Recents recents = new Recents();
     private Map<CleTotal, double[]> ajouts = new HashMap<>();
     private long derniereAlerte;
 
     private final LongAdder recus = new LongAdder();
     private final LongAdder nanos = new LongAdder();
+    private final LongAdder objets = new LongAdder();
+    private final LongAdder objetsPerdus = new LongAdder();
     private final Set<String> sansRegle = ConcurrentHashMap.newKeySet();
     private volatile long derniereEcriture;
     private long recusAvant;
@@ -135,6 +165,12 @@ final class Journal {
         nanos.add(dureeNanos);
     }
 
+    /** Un objet vendu ou acheté, depuis n'importe quel fil, après le changement de solde qui l'a payé. */
+    void noter(Vendu v) {
+        entrants.offer(v);
+        objets.increment();
+    }
+
     void sansRegle(String plugin) {
         sansRegle.add(plugin);
     }
@@ -142,11 +178,19 @@ final class Journal {
     private void trier(long delai) {
         Reglages r = plugin.reglages();
         long maintenant = System.currentTimeMillis();
-        Mouvement m;
-        while ((m = entrants.peek()) != null && maintenant - m.quand >= delai) {
+        Entree e;
+        while ((e = entrants.peek()) != null && maintenant - e.quand() >= delai) {
             entrants.poll();
-            ajouter(m, r);
+            switch (e) {
+                case Mouvement m -> ajouter(m, r);
+                case Vendu v -> {
+                    if (!recents.placer(v)) {
+                        objetsPerdus.increment();
+                    }
+                }
+            }
         }
+        recents.oublier(maintenant);
         for (Iterator<Ligne> it = ouvertes.values().iterator(); it.hasNext(); ) {
             Ligne l = it.next();
             if (maintenant - l.fin > r.fusionMs || l.fin - l.debut >= r.ligneMaxMs) {
@@ -158,8 +202,9 @@ final class Journal {
 
     private void ajouter(Mouvement m, Reglages r) {
         String detail = m.detail;
+        String mot = m.mot;
         boolean entree = m.montant > 0;
-        CleLigne k = new CleLigne(m.joueur, m.source, detail, entree);
+        CleLigne k = new CleLigne(m.joueur, m.source, detail, mot, entree);
         Ligne l = ouvertes.get(k);
         if (l != null && (m.quand - l.fin > r.fusionMs || m.quand - l.debut > r.ligneMaxMs)) {
             fermees.add(l);
@@ -167,8 +212,11 @@ final class Journal {
             l = null;
         }
         if (l == null) {
-            l = new Ligne(m.joueur, m.source, detail, m.quand);
+            l = new Ligne(m.joueur, m.source, detail, mot, m.quand);
             ouvertes.put(k, l);
+        }
+        if (plugin.sources().aDetails(m.plugin)) {
+            recents.noter(m, l);
         }
         l.fin = Math.max(l.fin, m.quand);
         l.montant += m.montant;
@@ -197,6 +245,9 @@ final class Journal {
         }
         try {
             base.ecrire(fermees, ajouts);
+            for (Ligne l : fermees) {
+                l.ecrite = true;
+            }
             fermees.clear();
             ajouts = new HashMap<>();
             derniereEcriture = System.currentTimeMillis();
@@ -231,22 +282,19 @@ final class Journal {
     }
 
     /**
-     * Les lignes d'un joueur (page à partir de « debut », « nombre » lignes, filtre 1 entrées / -1 sorties / 0 tout) et ses
-     * totaux par source. Sans base, seules les lignes encore en mémoire.
+     * Les lignes d'un joueur (page à partir de « debut », « nombre » lignes, filtre 1 entrées / -1 sorties / 0 tout, une
+     * source ou null pour toutes) et ses totaux par source. Sans base, seules les lignes encore en mémoire.
      */
-    CompletableFuture<Instantane> instantane(UUID joueur, int filtre, int debut, int nombre) {
+    CompletableFuture<Instantane> instantane(UUID joueur, int filtre, String source, int debut, int nombre) {
         return CompletableFuture.supplyAsync(() -> {
             Reglages r = plugin.reglages();
             trier(r.delaiMs);
             LocalDate aujourdhui = LocalDate.now(r.fuseau);
             List<Base.LigneLue> toutes = new ArrayList<>();
-            for (Ligne l : ouvertes.values()) {
-                if (l.joueur.equals(joueur) && garder(l.montant, filtre)) {
-                    toutes.add(l.lue());
-                }
-            }
-            for (Ligne l : fermees) {
-                if (l.joueur.equals(joueur) && garder(l.montant, filtre)) {
+            List<Ligne> memoire = new ArrayList<>(ouvertes.values());
+            memoire.addAll(fermees);
+            for (Ligne l : memoire) {
+                if (l.joueur.equals(joueur) && garder(l.montant, filtre) && (source == null || l.source.equals(source))) {
                     toutes.add(l.lue());
                 }
             }
@@ -255,7 +303,7 @@ final class Journal {
             try {
                 if (nombre > 0) {
                     long depuis = System.currentTimeMillis() - r.joursDetail * 86_400_000L;
-                    toutes.addAll(base.lignes(joueur, filtre, debut + nombre + 1, depuis));
+                    toutes.addAll(base.lignes(joueur, filtre, source, debut + nombre + 1, depuis));
                 }
                 totaux = base.totaux(joueur, aujourdhui, 30);
             } catch (SQLException e) {
@@ -271,6 +319,17 @@ final class Journal {
             int fin = Math.min(toutes.size(), debut + nombre);
             List<Base.LigneLue> page = debut < fin ? new ArrayList<>(toutes.subList(debut, fin)) : List.of();
             return new Instantane(page, toutes.size() > debut + nombre, totaux, horsLigne);
+        }, fil);
+    }
+
+    /** Les objets d'une ligne écrite de ce joueur ; vide si la ligne n'est plus là. */
+    CompletableFuture<List<Objets.Objet>> objets(UUID joueur, long ligne) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return base.objets(joueur, ligne);
+            } catch (SQLException e) {
+                throw new IllegalStateException(e.getMessage(), e);
+            }
         }, fil);
     }
 
@@ -387,7 +446,8 @@ final class Journal {
 
     /**
      * Pour /shmoney statut : mouvements reçus, coût moyen d'un mouvement en µs depuis le démarrage et depuis le statut
-     * précédent (sans les premiers appels, plus lents), plugins sans règle, état de la base.
+     * précédent (sans les premiers appels, plus lents), plugins sans règle, état de la base, objets de ventes annoncés et
+     * ceux qui n'ont pas trouvé leur paiement.
      */
     synchronized String[] etat() {
         long n = recus.sum();
@@ -400,7 +460,8 @@ final class Journal {
         return new String[]{String.valueOf(n), String.format(java.util.Locale.ROOT, "%.1f", us),
                 sansRegle.isEmpty() ? "-" : String.join(", ", sansRegle), String.valueOf(entrants.size()),
                 derniereEcriture == 0 ? "-" : String.valueOf((System.currentTimeMillis() - derniereEcriture) / 1000), derniereErreur,
-                String.valueOf(dn), String.format(java.util.Locale.ROOT, "%.1f", dus)};
+                String.valueOf(dn), String.format(java.util.Locale.ROOT, "%.1f", dus), String.valueOf(objets.sum()),
+                String.valueOf(objetsPerdus.sum())};
     }
 
     /** Arrêt : tout ce qui est en mémoire est écrit (10 s au plus), puis le fil s'arrête. */

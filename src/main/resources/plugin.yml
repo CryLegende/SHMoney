@@ -6,7 +6,8 @@ author: Cry_Legende
 description: Menu de l'argent du joueur, journal de chaque mouvement d'argent avec sa source et historique des banques d'île.
 # Vault : l'argent (obligatoire). EssentialsX : le journal (chaque changement de solde). PlaceholderAPI : valeurs d'autres
 # plugins dans les menus et placeholders %shmoney_...%. SHCoffres : coffres du joueur. SuperiorSkyblock2 : historique des
-# banques d'île. SHSkins : têtes des joueurs. ViaVersion : version du client pour les dialogues.
+# banques d'île. SHSkins : têtes des joueurs. SHIgnore : ni demande ni petit mot d'un joueur ignoré. ViaVersion : version du
+# client pour les dialogues.
 softdepend:
   - Vault
   - Essentials
@@ -14,6 +15,7 @@ softdepend:
   - SHCoffres
   - SuperiorSkyblock2
   - SHSkins
+  - SHIgnore
   - ViaVersion
 # Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
 libraries:
@@ -22,10 +24,10 @@ libraries:
 
 commands:
   money:
-    description: Ouvre le menu de ton argent, l'historique de la banque de ton île, ou montre l'argent d'un joueur.
-    usage: /<command> [joueur|banque]
+    description: Ouvre le menu de votre argent, l'historique de la banque de votre île, montre l'argent d'un joueur ou lui en demande.
+    usage: /<command> [joueur|banque|demander]
   bal:
-    description: Ouvre le menu de ton argent, ou montre l'argent d'un joueur.
+    description: Ouvre le menu de votre argent, ou montre l'argent d'un joueur.
     usage: /<command> [joueur]
   shmoney:
     description: Administration du menu de l'argent et du journal.
@@ -37,6 +39,9 @@ permissions:
     default: true
   shmoney.autres:
     description: Voir l'argent d'un autre joueur avec /money <joueur>.
+    default: true
+  shmoney.demander:
+    description: Demander de l'argent à un joueur, payer ou refuser une demande.
     default: true
   shmoney.admin:
     description: Toutes les sous-commandes de /shmoney.
