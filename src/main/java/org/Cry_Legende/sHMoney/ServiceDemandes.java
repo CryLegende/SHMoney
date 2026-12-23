@@ -119,7 +119,7 @@ final class ServiceDemandes {
         }
         String debut = "money ";
         List<Component> boutons = List.of(
-                t.bouton(t.texte("demande.boutons.payer"), debut + PAYER + " " + p.getName()),
+                t.bouton(t.texte("demande.boutons.payer"), debut + PAYER + " " + p.getName() + " " + Montants.brut(montant)),
                 t.bouton(t.texte("demande.boutons.refuser"), debut + REFUSER + " " + p.getName()),
                 t.bouton(t.texte("demande.boutons.silence"), debut + REFUSER + " " + p.getName() + " " + SILENCE));
         vise.sendMessage(t.boutons(t.texte("demande.ligne-boutons"), t.texte("demande.separateur"), boutons));
@@ -153,6 +153,10 @@ final class ServiceDemandes {
     private void payer(Player p, String[] args) {
         Demandes.Demande d = recue(p, args);
         if (d == null) {
+            return;
+        }
+        if (args.length > 2 && !d.porte(args[2])) {
+            refus(p, "demande.aucune-de", "joueur", d.nomDe());
             return;
         }
         double solde = plugin.economie().getBalance(p);

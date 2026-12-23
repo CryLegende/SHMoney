@@ -32,6 +32,19 @@ class DemandesTest {
     }
 
     @Test
+    void leBoutonDUneAncienneDemandeNePaiePasLaSuivante() {
+        Demandes.Demande avant = new Demandes.Demande(ALICE, "Alice", BRUNO, "Bruno", new BigDecimal("1000"), "", DUREE);
+        assertNull(demander(avant, 0));
+        demandes.depart(ALICE);
+        Demandes.Demande apres = new Demandes.Demande(ALICE, "Alice", BRUNO, "Bruno", new BigDecimal("950000"), "", ATTENTE + DUREE);
+        assertNull(demander(apres, ATTENTE));
+        String ancienBouton = Montants.brut(avant.montant());
+        assertFalse(demandes.recues(BRUNO, ATTENTE).getFirst().porte(ancienBouton));
+        assertTrue(demandes.recues(BRUNO, ATTENTE).getFirst().porte(Montants.brut(apres.montant())));
+        assertTrue(new Demandes.Demande(ALICE, "Alice", BRUNO, "Bruno", new BigDecimal("2500.50"), "", DUREE).porte("2500.5"));
+    }
+
+    @Test
     void unePayeeNeSePaiePasDeuxFois() {
         Demandes.Demande d = de(ALICE, BRUNO, 0);
         assertNull(demander(d, 0));

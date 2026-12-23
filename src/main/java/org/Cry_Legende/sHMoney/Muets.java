@@ -6,7 +6,9 @@ import org.bukkit.scheduler.BukkitScheduler;
 
 import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 
@@ -19,6 +21,8 @@ final class Muets {
     private final SHMoney plugin;
     private volatile Method base;
     private volatile Method muet;
+    /** Joueurs dont la réponse n'est pas encore là : une commande retapée pendant ce temps ne part pas une seconde fois. */
+    private final Set<UUID> attendus = ConcurrentHashMap.newKeySet();
 
     Muets(SHMoney plugin) {
         this.plugin = plugin;
@@ -47,18 +51,22 @@ final class Muets {
         BukkitScheduler s = plugin.getServer().getScheduler();
         Method b = base;
         Method m = muet;
+        UUID id = p.getUniqueId();
+        if (!attendus.add(id)) {
+            plugin.envoi().refuser(p, "mot.patientez");
+            return;
+        }
         if (b == null || m == null) {
             s.runTask(plugin, () -> repondre(p, suite, false));
             return;
         }
-        UUID id = p.getUniqueId();
         InetSocketAddress adresse = p.getAddress();
         String ip = adresse == null || adresse.getAddress() == null ? null : adresse.getAddress().getHostAddress();
         s.runTaskAsynchronously(plugin, () -> {
             boolean r = false;
             try {
                 r = (boolean) m.invoke(b.invoke(null), id, ip);
-            } catch (ReflectiveOperationException | RuntimeException e) {
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 plugin.getLogger().log(Level.WARNING, "Lecture du mute de " + p.getName() + " impossible dans LiteBans", e);
             }
             boolean reponse = r;
@@ -68,7 +76,8 @@ final class Muets {
         });
     }
 
-    private static void repondre(Player p, Consumer<Boolean> suite, boolean muet) {
+    private void repondre(Player p, Consumer<Boolean> suite, boolean muet) {
+        attendus.remove(p.getUniqueId());
         if (p.isOnline()) {
             suite.accept(muet);
         }

@@ -34,9 +34,9 @@ final class Envoi implements Listener {
     }
 
     private final SHMoney plugin;
-    // seulement sur le fil principal, le temps d'une commande
-    private EnCours enCours;
-    private UUID fenetre;
+    // le temps d'une commande, sur le fil qui la lance : deux mondes en lancent en même temps
+    private final ThreadLocal<EnCours> enCours = new ThreadLocal<>();
+    private final ThreadLocal<UUID> fenetre = new ThreadLocal<>();
 
     Envoi(SHMoney plugin) {
         this.plugin = plugin;
@@ -101,18 +101,18 @@ final class Envoi implements Listener {
      */
     Saisie lire(Player p, String[] mots, int debut) {
         Reglages r = plugin.reglages();
-        return p.getUniqueId().equals(fenetre)
+        return p.getUniqueId().equals(fenetre.get())
                 ? Saisie.exacte(mots, debut, r.motConfirmer, r.maximum)
                 : Saisie.lire(mots, debut, r.motConfirmer, r.maximum);
     }
 
     /** Tape une commande à la place du joueur depuis une fenêtre : elle passe par les mêmes filtres que s'il l'avait écrite. */
     void taper(Player p, String commande) {
-        fenetre = p.getUniqueId();
+        fenetre.set(p.getUniqueId());
         try {
             p.chat("/" + commande);
         } finally {
-            fenetre = null;
+            fenetre.remove();
         }
     }
 
@@ -143,22 +143,22 @@ final class Envoi implements Listener {
 
     /** Lance le /pay, déjà confirmé ; le petit mot attend que le virement ait lieu, le temps de la commande. */
     private void payer(Player p, String label, String cible, BigDecimal montant, String mot) {
-        enCours = new EnCours(p.getUniqueId(), montant, mot);
+        enCours.set(new EnCours(p.getUniqueId(), montant, mot));
         try {
             p.chat("/" + label + " " + cible + " " + Montants.brut(montant)
                     + (aConfirmer(montant) ? " " + plugin.reglages().motConfirmer : ""));
         } finally {
-            enCours = null;
+            enCours.remove();
         }
     }
 
     /** Un virement vient d'avoir lieu : son petit mot rejoint les deux lignes du journal et s'affiche des deux côtés. */
     void vire(Player payeur, UUID recu, String nomRecu, BigDecimal montant, Journal.Mouvement sortie, Journal.Mouvement entree) {
-        EnCours x = enCours;
+        EnCours x = enCours.get();
         if (x == null || x.mot().isEmpty() || !x.payeur().equals(payeur.getUniqueId()) || x.montant().compareTo(montant) != 0) {
             return;
         }
-        enCours = null;
+        enCours.remove();
         if (sortie != null) {
             sortie.mot = x.mot();
         }

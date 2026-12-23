@@ -19,6 +19,11 @@ final class Demandes {
 
     /** Une demande de « de » à « a ». */
     record Demande(UUID de, String nomDe, UUID a, String nomA, BigDecimal montant, String mot, long fin) {
+
+        /** Ce montant, écrit dans le bouton d'un message, est le sien : le bouton d'une demande passée ne paie pas la suivante. */
+        boolean porte(String montantEcrit) {
+            return Montants.brut(montant).equals(montantEcrit);
+        }
     }
 
     enum Refus {

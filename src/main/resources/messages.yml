@@ -20,6 +20,8 @@ mot:
   ligne: "&8 • &7« &f{mot} &7»"
   trop-long: "&7&l« &c&lSH &8&l» &7Rien n'est parti, le mot fait &c{max} caractères &7au plus."
   muet: "&7&l« &c&lSH &8&l» &7Rien n'est parti, un joueur muet n'écrit pas de mot."
+  # La même commande retapée avant que la première soit partie.
+  patientez: "&7&l« &e&lSH &8&l» &7Un instant, votre commande précédente est en cours."
   # « 1 500 merci » se lit de deux façons (1 500, ou 1 et « 500 merci »).
   montant-ambigu: "&7&l« &c&lSH &8&l» &7Rien n'est parti, écrivez le montant sans espace."
 
