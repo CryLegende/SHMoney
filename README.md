@@ -132,7 +132,7 @@ ViaVersion (`ViaSupport`) sont chacun lus par une seule classe.
 | `/money <joueur>` | `/bal` | L'argent d'un joueur, dans le chat, et des boutons pour le payer ou échanger avec lui. | `shmoney.autres` |
 | `/money banque` | `/is bank logs` | L'historique de la banque de son île (commandes dans `banque.commandes`). | `shmoney.use` |
 | `/money demander [joueur] [montant] [mot]` | `/bal demander` | Demande une somme à un joueur connecté ; il manque quelque chose : une page ou une fenêtre s'ouvre. | `shmoney.demander` |
-| `/money payer [joueur]` | `/bal payer` | Paie la demande de ce joueur (la seule en cours sans pseudo). | `shmoney.demander` |
+| `/money payer [joueur]` | `/bal payer` | Paie la demande de ce joueur (la seule en cours sans pseudo). Le bouton du message ajoute le montant : une demande plus récente ne se paie pas avec lui. | `shmoney.demander` |
 | `/money refuser [joueur] [silence]` | `/bal refuser` | Refuse sa demande, en silence avec le dernier mot. | `shmoney.demander` |
 | `/shmoney journal <joueur> [lignes]` | — | Les derniers mouvements d'un joueur et ses totaux sur 30 jours. | `shmoney.admin.journal` |
 | `/shmoney bilan [jours]` | — | L'argent entré et sorti de tout le serveur, par source. | `shmoney.admin.bilan` |
