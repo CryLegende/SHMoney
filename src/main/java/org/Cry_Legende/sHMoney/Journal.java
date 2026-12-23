@@ -293,20 +293,38 @@ final class Journal {
         }));
     }
 
-    /** Les envois reçus pendant l'absence du joueur (retirés de la base) : { de, montant }. */
-    CompletableFuture<List<Object[]>> absences(UUID joueur) {
+    /** Les envois reçus pendant l'absence du joueur et pas encore montrés. */
+    CompletableFuture<List<Base.Recu>> absences(UUID joueur) {
         return CompletableFuture.supplyAsync(() -> {
             Base b = base;
             if (b == null) {
-                return List.<Object[]>of();
+                return List.<Base.Recu>of();
             }
             try {
-                return b.prendreAbsences(joueur);
+                return b.lireAbsences(joueur);
             } catch (SQLException e) {
                 plugin.getLogger().warning("Envois reçus hors ligne illisibles : " + e.getMessage());
-                return List.<Object[]>of();
+                return List.<Base.Recu>of();
             }
         }, fil);
+    }
+
+    /** Le joueur vient de voir ses envois reçus : ils sont retirés de la base, une seule fois. */
+    void absenceMontree(UUID joueur, EnvoisRecus recus) {
+        if (!recus.montre().compareAndSet(false, true) || fil.isShutdown()) {
+            return;
+        }
+        fil.execute(() -> garder(() -> {
+            Base b = base;
+            if (b == null) {
+                return;
+            }
+            try {
+                b.oublierAbsences(joueur, recus.dernierId());
+            } catch (SQLException e) {
+                plugin.getLogger().warning("Envois reçus hors ligne déjà montrés, pas retirés de la base : " + e.getMessage());
+            }
+        }));
     }
 
     /** Les derniers joueurs à qui ce joueur a envoyé de l'argent (30 jours), du plus récent au plus ancien, sans doublon. */

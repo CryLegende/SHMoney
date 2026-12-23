@@ -8,7 +8,8 @@
 # montant. Le virement reste celui d'EssentialsX (ses règles, ses messages).
 # Les banques d'île (SuperiorSkyblock2) ont leur propre historique : chaque dépôt et retrait réussi, avec qui l'a fait ou
 # la vente automatique qui l'a versé (une ligne par jour et par source), et le bilan par source ; /is bank logs l'ouvre.
-# Placeholders (PlaceholderAPI) : %shmoney_solde%, %shmoney_banque_solde%, %shmoney_banque_limite%,
+# Placeholders (PlaceholderAPI) : %shmoney_absence% (l'argent reçu par /pay pendant l'absence du joueur, en une ligne courte,
+# vide s'il n'y en a pas), %shmoney_solde%, %shmoney_banque_solde%, %shmoney_banque_limite%,
 # %shmoney_banque_jour%, %shmoney_banque_jour_<source>%, %shmoney_banque_jour_brut%, %shmoney_banque_jour_brut_<source>%
 # (l'argent du joueur, celui de la banque de son île, le plafond des dépôts, ce que la banque a reçu aujourd'hui ; « brut »
 # = nombre sans espaces pour comparer ; 0 sans île).
@@ -103,6 +104,11 @@ envoi:
   # Commande d'envoi lancée par le menu (pseudo choisi, montant écrit) et proposée dans le chat aux clients sans
   # dialogue, sans le /.
   commande-du-menu: pay
+
+absence:
+  # true : l'argent reçu par /pay pendant l'absence d'un joueur s'écrit dans le chat à sa connexion.
+  # false : plus rien dans le chat, il se lit seulement par le placeholder %shmoney_absence%.
+  message: true
 
 dialogues:
   # Envoyer de l'argent depuis le menu par un dialogue (clients 1.21.6 et plus). Sinon, la commande à taper dans le chat.

@@ -385,39 +385,33 @@ final class Base {
         }
     }
 
-    /** Les envois reçus hors ligne par ce joueur, du plus ancien au plus récent, retirés de la table : { de, montant }. */
-    List<Object[]> prendreAbsences(UUID joueur) throws SQLException {
-        List<Object[]> out = new ArrayList<>();
-        try (Connection co = source.getConnection()) {
-            co.setAutoCommit(false);
-            try {
-                List<Long> ids = new ArrayList<>();
-                try (PreparedStatement ps = co.prepareStatement("SELECT id, de, montant FROM " + absences
-                        + " WHERE joueur = ? ORDER BY id FOR UPDATE")) {
-                    ps.setString(1, joueur.toString());
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            ids.add(rs.getLong(1));
-                            out.add(new Object[]{rs.getString(2), rs.getBigDecimal(3).doubleValue()});
-                        }
-                    }
+    /** Un envoi reçu hors ligne : son numéro, qui l'a envoyé, combien. */
+    record Recu(long id, String de, double montant) {
+    }
+
+    /** Les envois reçus hors ligne par ce joueur et pas encore montrés, du plus ancien au plus récent. */
+    List<Recu> lireAbsences(UUID joueur) throws SQLException {
+        List<Recu> out = new ArrayList<>();
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("SELECT id, de, montant FROM " + absences + " WHERE joueur = ? ORDER BY id")) {
+            ps.setString(1, joueur.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(new Recu(rs.getLong(1), rs.getString(2), rs.getBigDecimal(3).doubleValue()));
                 }
-                if (!ids.isEmpty()) {
-                    try (PreparedStatement ps = co.prepareStatement("DELETE FROM " + absences + " WHERE joueur = ? AND id <= ?")) {
-                        ps.setString(1, joueur.toString());
-                        ps.setLong(2, ids.get(ids.size() - 1));
-                        ps.executeUpdate();
-                    }
-                }
-                co.commit();
-            } catch (SQLException e) {
-                co.rollback();
-                throw e;
-            } finally {
-                co.setAutoCommit(true);
             }
         }
         return out;
+    }
+
+    /** Retire de la table les envois montrés à ce joueur, jusqu'à ce numéro compris. */
+    void oublierAbsences(UUID joueur, long dernierId) throws SQLException {
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("DELETE FROM " + absences + " WHERE joueur = ? AND id <= ?")) {
+            ps.setString(1, joueur.toString());
+            ps.setLong(2, dernierId);
+            ps.executeUpdate();
+        }
     }
 
     /** Totaux d'un joueur par source (null = tout le serveur) : jour 0 = aujourd'hui, 1 = 7 jours, 2 = 30 jours. */

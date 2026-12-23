@@ -36,6 +36,10 @@ et détruit par source sur tout le serveur).
 `/pay` accepte aussi `50k`, `1,5M`, `2md` ou `50.000.000`, et demande une confirmation au-dessus d'un montant réglable
 (clic sur Confirmer, ou la même commande avec `confirmer` à la fin). Le virement reste celui d'EssentialsX.
 
+L'argent reçu par `/pay` pendant l'absence d'un joueur lui est dit à sa connexion : un titre et une ligne par joueur dans
+le chat, ou rien avec `absence.message: false` (il se lit alors par `%shmoney_absence%`). Il n'est retiré de la base qu'une
+fois montré : un joueur reparti avant de le voir le retrouve à sa connexion suivante.
+
 Utilisé sur : **Opale**.
 
 ## Historique des banques d'île
@@ -64,6 +68,7 @@ Avec PlaceholderAPI, pour le joueur qui regarde (`0` sans île) :
 | Placeholder | Valeur |
 |---|---|
 | `%shmoney_solde%` | L'argent du joueur (« 2 500,50 »). |
+| `%shmoney_absence%` | L'argent reçu par `/pay` pendant l'absence du joueur, en une ligne courte et colorée sans préfixe (total et nombre de joueurs), vide s'il n'y en a pas. Lu en base à la connexion, gardé jusqu'au départ. |
 | `%shmoney_banque_solde%` | L'argent de la banque de son île. |
 | `%shmoney_banque_limite%` | Le plafond des dépôts des membres (« illimitée » sans plafond). |
 | `%shmoney_banque_jour%` | Ce que la banque a reçu aujourd'hui, toutes sources. |

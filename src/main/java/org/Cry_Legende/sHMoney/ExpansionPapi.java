@@ -12,6 +12,7 @@ import java.util.UUID;
  * Placeholders %shmoney_...% (jamais chargée sans PlaceholderAPI). Tout se lit en mémoire, sans attendre la base :
  * <ul>
  *     <li>solde : l'argent du joueur ;</li>
+ *     <li>absence : l'argent reçu par /pay pendant son absence, en une ligne courte, vide s'il n'y en a pas ;</li>
  *     <li>banque_solde, banque_limite : l'argent de la banque de son île et le plafond des dépôts des membres ;</li>
  *     <li>banque_jour, banque_jour_&lt;source&gt; : ce que la banque a reçu aujourd'hui (toutes sources ou une) ;</li>
  *     <li>banque_jour_brut, banque_jour_brut_&lt;source&gt; : pareil en nombre brut (1500.5), pour comparer.</li>
@@ -54,6 +55,9 @@ final class ExpansionPapi extends PlaceholderExpansion {
         String k = params.toLowerCase(java.util.Locale.ROOT);
         if (k.equals("solde")) {
             return plugin.economie() == null ? "0" : Montants.nombre(plugin.economie().getBalance(p));
+        }
+        if (k.equals("absence")) {
+            return plugin.absence(p.getUniqueId());
         }
         if (!k.startsWith("banque_")) {
             return null;

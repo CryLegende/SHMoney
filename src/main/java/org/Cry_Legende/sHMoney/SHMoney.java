@@ -24,9 +24,11 @@ import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 public final class SHMoney extends JavaPlugin implements Listener {
@@ -250,22 +252,42 @@ public final class SHMoney extends JavaPlugin implements Listener {
     /** Joueurs nommés un par un dans l'avis des envois reçus hors ligne ; les suivants tiennent sur une ligne. */
     private static final int ABSENCE_LIGNES = 8;
 
-    /** À la connexion : l'argent envoyé par /pay pendant l'absence du joueur, un joueur par ligne, après les messages d'arrivée. */
+    /** L'argent reçu par /pay pendant l'absence de chaque joueur connecté : lu à sa connexion, gardé jusqu'à son départ. */
+    private final Map<UUID, EnvoisRecus> recus = new ConcurrentHashMap<>();
+
+    /** Ce que ce joueur a reçu pendant son absence, en une ligne courte ; vide s'il n'y a rien (%shmoney_absence%). */
+    String absence(UUID joueur) {
+        EnvoisRecus r = recus.get(joueur);
+        if (r == null) {
+            return "";
+        }
+        journal.absenceMontree(joueur, r);
+        return r.ligne(textes);
+    }
+
+    /**
+     * À la connexion : l'argent envoyé par /pay pendant l'absence du joueur, lu hors du fil principal. Avec
+     * absence.message, il s'écrit dans le chat après les messages d'arrivée, un joueur par ligne.
+     */
     @EventHandler(priority = EventPriority.MONITOR)
     public void arrivee(PlayerJoinEvent e) {
         org.bukkit.entity.Player p = e.getPlayer();
-        journal.absences(p.getUniqueId()).thenAccept(recus -> {
-            if (recus.isEmpty()) {
+        recus.remove(p.getUniqueId());
+        journal.absences(p.getUniqueId()).thenAccept(lus -> {
+            if (lus.isEmpty() || !p.isOnline()) {
                 return;
             }
-            LinkedHashMap<String, Double> parJoueur = new LinkedHashMap<>();
-            for (Object[] r : recus) {
-                parJoueur.merge((String) r[0], (Double) r[1], Double::sum);
+            EnvoisRecus envois = EnvoisRecus.de(lus);
+            recus.put(p.getUniqueId(), envois);
+            if (!reglages.absenceMessage) {
+                return;
             }
+            Map<String, Double> parJoueur = envois.parJoueur();
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 if (!p.isOnline()) {
                     return;
                 }
+                journal.absenceMontree(p.getUniqueId(), envois);
                 Textes t = textes;
                 t.envoyer(p, "envoi.absence.titre");
                 int n = 0;
@@ -288,6 +310,7 @@ public final class SHMoney extends JavaPlugin implements Listener {
 
     @EventHandler
     public void depart(PlayerQuitEvent e) {
+        recus.remove(e.getPlayer().getUniqueId());
         attribution.depart(e.getPlayer().getUniqueId());
         menus.depart(e.getPlayer().getUniqueId());
     }

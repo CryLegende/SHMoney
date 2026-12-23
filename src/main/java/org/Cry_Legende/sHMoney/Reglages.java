@@ -54,6 +54,8 @@ final class Reglages {
     final String ile;
     final String banque;
 
+    final boolean absenceMessage;
+
     final Son sonClic;
     final Son sonOk;
     final Son sonErreur;
@@ -108,6 +110,8 @@ final class Reglages {
         palier = c.getString("menu.palier", "%shcalc_palier_joueur%");
         ile = c.getString("menu.ile", "%superior_island_exists%");
         banque = c.getString("menu.banque", "%superior_island_bank_raw%");
+
+        absenceMessage = c.getBoolean("absence.message", true);
 
         sonClic = son(c.getConfigurationSection("sons.clic"), "item.book.page_turn", 0.8f, 1f);
         sonOk = son(c.getConfigurationSection("sons.ok"), "entity.experience_orb.pickup", 0.7f, 1.2f);

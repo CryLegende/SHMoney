@@ -17,6 +17,9 @@ envoi:
     titre: "&7&l« &a&lSH &8&l» &aEnvois reçus &8• &7pendant votre absence"
     ligne: "&8 • &a+{montant} SHCoins &7(/money) &8• &7de &a{joueur}"
     autres: "&8 • &a+{montant} SHCoins &7(/money) &8• &7de {nombre} autres joueurs"
+    # Le total en une ligne courte, sans préfixe : placeholder %shmoney_absence% ({joueur} quand un seul a envoyé, {nombre} sinon).
+    court-un: "&7Argent reçu de &e{joueur} &8• &a+{montant} SHCoins"
+    court: "&7Argent reçu de &e{nombre} joueurs &8• &a+{montant} SHCoins"
   # Au-dessus de envoi.confirmation-au-dessus. {commande} = la commande avec le mot de confirmation.
   confirmer: "&7&l« &6&lSH &8&l» &7Envoyer &a{montant} SHCoins &7à &e{joueur} &7? Cliquez sur Confirmer ou tapez &e{commande}&7."
   bouton-confirmer: "&a&l[Confirmer]"
