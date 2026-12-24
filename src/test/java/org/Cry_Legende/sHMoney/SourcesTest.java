@@ -21,8 +21,8 @@ class SourcesTest {
     @Test
     void sourcesDuJar() {
         Sources s = Sources.lire(fichier("sources.yml"));
-        assertEquals("boutique", s.source("ShopGUIPlus", null));
-        assertEquals("boutique", s.source("shopguiplus", null), "la casse des noms ne compte pas");
+        assertEquals("hdv", s.source("SHAuctions", null));
+        assertEquals("hdv", s.source("shauctions", null), "la casse des noms ne compte pas");
         assertEquals("boutique", s.source("SHShop", List.of("org.Cry_Legende.sHShop.boutique.Ventes")));
         assertEquals("baton", s.source("SHShop", List.of("org.Cry_Legende.sHShop.boutique.Economie",
                 "org.Cry_Legende.sHShop.batons.Batons")));
@@ -32,7 +32,9 @@ class SourcesTest {
                 "com.bgsoftware.superiorskyblock.island.bank.SIslandBank")));
         assertEquals("ile", s.source("SuperiorSkyblock2", List.of("com.bgsoftware.superiorskyblock.module.upgrades.commands.CmdUpgrade")));
         assertTrue(s.reglesDeClasse("SuperiorSkyblock2"));
-        assertFalse(s.reglesDeClasse("ShopGUIPlus"));
+        assertFalse(s.reglesDeClasse("SHAuctions"));
+        assertEquals("afk", s.source("SHPlaytime", List.of("org.Cry_Legende.sHPlaytime.tempsafk.Gains")));
+        assertEquals("afk-revente", s.source("SHPlaytime", List.of("org.Cry_Legende.sHPlaytime.tempsafk.Revente")));
         assertEquals("autre", s.source("PluginInconnu", null));
         assertFalse(s.connu("PluginInconnu"));
         assertEquals("staff", s.staff);
@@ -119,13 +121,36 @@ class SourcesTest {
             assertTrue(b.getInt(c + ".case", -1) >= 0, "banque." + c);
         }
         assertEquals(40, b.getInt("bilan.case"));
-        for (String modele : List.of("membre", "casino", "staff", "shops", "auto")) {
+        for (String modele : List.of("membre", "casino", "staff", "ameliorations", "shops", "auto")) {
             assertFalse(b.getStringList("ligne." + modele + ".lore").isEmpty(), "banque.ligne." + modele);
         }
         assertEquals(List.of("[joueur] ventes"), b.getStringList("ligne.shops.clic"));
         assertTrue(b.getStringList("bilan.lore").contains("{sources}"));
         String texte = java.nio.file.Files.readString(new File("src/main/resources/menus.yml").toPath());
         assertFalse(texte.contains("attente") || texte.contains("[recolter]"), "plus d'argent en attente dans les coffres");
+    }
+
+    @Test
+    void fautesDeMenusDites() throws Exception {
+        java.util.function.Predicate<String> objet = n -> org.bukkit.Material.matchMaterial(n) != null;
+        assertEquals(List.of(), Menus.fautes(fichier("menus.yml"), objet), "le fichier livré n'en a aucune");
+        YamlConfiguration y = new YamlConfiguration();
+        y.loadFromString("""
+                bordure: VITRE_NOIRE
+                accueil:
+                  objets:
+                    vendre:
+                      icone: HOPER
+                      clic:
+                        - "[jouer] vendre"
+                        - "[Joueur] vendre"
+                        - "vendre"
+                    tete:
+                      icone: tete_joueur
+                """);
+        List<String> fautes = Menus.fautes(y, objet);
+        assertEquals(4, fautes.size(), fautes.toString());
+        assertTrue(fautes.get(0).contains("bordure") && fautes.get(1).contains("HOPER") && fautes.get(2).contains("[jouer]"), fautes.toString());
     }
 
     @Test
@@ -136,7 +161,12 @@ class SourcesTest {
         YamlConfiguration msg = fichier("messages.yml");
         assertEquals(90, r.banqueGarderJours);
         assertEquals(600_000L, r.banqueFusionMs);
-        assertEquals(java.util.Set.of("membre", "casino", "staff"), r.banqueParJoueur);
+        assertEquals(java.util.Set.of("membre", "casino", "staff", "ameliorations"), r.banqueParJoueur);
+        Sources s = Sources.lire(fichier("sources.yml"));
+        for (String source : r.banqueParJoueur) {
+            assertEquals(source, s.get(source).id());
+            assertFalse(s.get(source).icone().equals("PAPER"), source + " : absente de sources.yml");
+        }
         assertTrue(r.banqueCommandes.contains("is bank logs"));
         assertEquals("is bank logs", Reglages.commande("/IS  bank   Logs "));
         assertEquals("banque", r.banqueMotMoney);

@@ -44,12 +44,18 @@ sources:
     nom: "Île"
     icone: GRASS_BLOCK
     detail-menu: true
+  ameliorations:
+    nom: "Améliorations de l'île"
+    icone: GOLDEN_APPLE
   mobs:
     nom: "Mobs"
     icone: ZOMBIE_HEAD
   afk:
     nom: "Zone AFK"
     icone: CLOCK
+  afk-revente:
+    nom: "Temps AFK revendu"
+    icone: RED_BED
   pieces:
     nom: "Pièces"
     icone: GOLD_NUGGET
@@ -118,20 +124,17 @@ sources:
     icone: KNOWLEDGE_BOOK
 
 regles:
-  ShopGUIPlus: boutique
-  SHSellMenu: boutique
-  SHSell: boutique
   SHShop: boutique
   SHCoffres: coffres
   SHAuctions: hdv
-  ChestShop: shops
   SHShopJoueur: shops
   SHCasino: casino
   SHEchange: echange
   SuperiorSkyblock2: ile
-  SHAFKTime: afk
+  SHAmeliorations: ameliorations
+  SHPlaytime: afk
   SHPieces: pieces
-  QuestCreator: quetes
+  SHQuetes: quetes
   SHGuide: quetes
   SHDialogs: quetes
   SHCrates: box
@@ -139,13 +142,12 @@ regles:
   SHChatGames: evenements
   EasyAdminEvents: evenements
   SHMiniKOTH: evenements
-  AxKoth: evenements
+  SHKoth: evenements
   SHCargaison: evenements
   SHCookieClicker: evenements
   SHEnigmes: evenements
   SHChristmasPresents: evenements
   SHVotesReward: recompenses
-  SHHypeVotes: recompenses
   SHWelcome: recompenses
   SHGiveaway: recompenses
   SHLuckyBlocks: luckyblocks
@@ -155,7 +157,7 @@ regles:
   WildStacker: spawners
   SHGambleBar: bar
   SHWithdraw: cheques
-  CrazyVouchers: bons
+  SHVouchers: bons
   SHDisplayEnhanced: decorations
   DeluxeMenus: menus
 
@@ -169,6 +171,9 @@ regles-par-classe:
   - plugin: SHTweaks
     classe: org.Cry_Legende.sHTweaks.modules.MobMoney
     source: mobs
+  - plugin: SHPlaytime
+    classe: org.Cry_Legende.sHPlaytime.tempsafk.Revente
+    source: afk-revente
   - plugin: SuperiorSkyblock2
     classe: com.bgsoftware.superiorskyblock.island.bank
     source: banque

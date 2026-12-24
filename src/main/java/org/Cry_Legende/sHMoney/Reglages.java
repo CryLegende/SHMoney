@@ -71,7 +71,6 @@ final class Reglages {
     final boolean absenceMessage;
 
     final Son sonClic;
-    final Son sonOk;
     final Son sonErreur;
     final Son sonDemande;
 
@@ -148,7 +147,6 @@ final class Reglages {
         absenceMessage = c.getBoolean("absence.message", true);
 
         sonClic = son(c.getConfigurationSection("sons.clic"), "item.book.page_turn", 0.8f, 1f);
-        sonOk = son(c.getConfigurationSection("sons.ok"), "entity.experience_orb.pickup", 0.7f, 1.2f);
         sonErreur = son(c.getConfigurationSection("sons.erreur"), "block.note_block.bass", 0.8f, 0.7f);
         sonDemande = son(c.getConfigurationSection("sons.demande"), "block.note_block.pling", 0.6f, 1.5f);
     }

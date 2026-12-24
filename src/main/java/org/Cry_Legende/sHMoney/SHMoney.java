@@ -39,7 +39,9 @@ import java.util.logging.Level;
 
 public final class SHMoney extends JavaPlugin implements Listener {
 
-    private static final List<String> FICHIERS = List.of("config.yml", "messages.yml", "menus.yml", "sources.yml");
+    /** Boutons de /money <joueur> et leurs textes : le staff en ajoute et en retire, ceux du jar ne sont que des exemples. */
+    private static final String[] CONTENUS_CONFIG = {"boutons-solde"};
+    private static final String[] CONTENUS_MESSAGES = {"solde.boutons"};
 
     private volatile Reglages reglages;
     private volatile Textes textes;
@@ -75,7 +77,7 @@ public final class SHMoney extends JavaPlugin implements Listener {
         }
         YamlConfiguration config;
         try {
-            config = charger("config.yml");
+            config = charger("config.yml", CONTENUS_CONFIG);
             reglages = Reglages.lire(config);
         } catch (RuntimeException e) {
             getLogger().severe("Configuration invalide, plugin désactivé. " + e.getMessage());
@@ -374,9 +376,9 @@ public final class SHMoney extends JavaPlugin implements Listener {
     void recharger(CommandSender sender) {
         String fichier = "config.yml";
         try {
-            Reglages r = Reglages.lire(charger("config.yml"));
+            Reglages r = Reglages.lire(charger("config.yml", CONTENUS_CONFIG));
             fichier = "messages.yml";
-            Textes t = new Textes(charger("messages.yml"));
+            Textes t = new Textes(charger("messages.yml", CONTENUS_MESSAGES));
             fichier = "menus.yml";
             YamlConfiguration m = lire("menus.yml");
             fichier = "sources.yml";

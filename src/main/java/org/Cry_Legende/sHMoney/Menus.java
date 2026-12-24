@@ -25,8 +25,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -99,9 +101,15 @@ final class Menus implements Listener {
     /** menus.yml du jar : une page absente du fichier du serveur (nouvelle version) est prise ici. */
     private final YamlConfiguration jar = new YamlConfiguration();
 
+    /** Ce qu'une icône peut être à part une matière du jeu. */
+    private static final Set<String> TETES = Set.of("TETE_JOUEUR", "TETE", "SOURCE");
+    private static final Set<String> ACTIONS = Set.of("joueur", "console", "page", "accueil", "historique", "source", "envoyer", "payer",
+            "demander", "fermer");
+    private static final Pattern ACTION = Pattern.compile("^\\[([a-z]+)].*", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
     Menus(SHMoney plugin, YamlConfiguration menus) {
         this.plugin = plugin;
-        this.menus = menus;
+        recharger(menus);
         try (java.io.InputStream in = plugin.getResource("menus.yml")) {
             if (in != null) {
                 jar.loadFromString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
@@ -113,6 +121,34 @@ final class Menus implements Listener {
 
     void recharger(YamlConfiguration nouveaux) {
         this.menus = nouveaux;
+        fautes(nouveaux, Menus::objetDuJeu).forEach(plugin.getLogger()::warning);
+    }
+
+    private static boolean objetDuJeu(String nom) {
+        Material m = Material.matchMaterial(nom);
+        return m != null && m.isItem();
+    }
+
+    /** Une ligne par icône que le jeu n'a pas (le menu montre un papier) et par action inconnue (le clic ne fait rien). */
+    static List<String> fautes(YamlConfiguration y, Predicate<String> objetDuJeu) {
+        List<String> fautes = new ArrayList<>();
+        for (String chemin : y.getKeys(true)) {
+            String cle = chemin.substring(chemin.lastIndexOf('.') + 1);
+            boolean racine = cle.equals(chemin) && (cle.equals("bordure") || cle.equals("accent"));
+            if ((racine || cle.equals("icone")) && !TETES.contains(y.getString(chemin, "").toUpperCase(Locale.ROOT))
+                    && !objetDuJeu.test(y.getString(chemin, "").trim())) {
+                fautes.add("menus.yml, " + chemin + " : « " + y.getString(chemin) + " » n'est pas un objet du jeu.");
+            }
+            if (cle.equals("clic")) {
+                for (String action : y.getStringList(chemin)) {
+                    Matcher m = ACTION.matcher(action.trim());
+                    if (!m.matches() || !ACTIONS.contains(m.group(1).toLowerCase(Locale.ROOT))) {
+                        fautes.add("menus.yml, " + chemin + " : action inconnue « " + action + " », le clic ne fait rien.");
+                    }
+                }
+            }
+        }
+        return fautes;
     }
 
     /** Une page de menus.yml, ou celle du jar si le fichier du serveur ne l'a pas. */
@@ -487,7 +523,7 @@ final class Menus implements Listener {
         List<Integer> cases = cases(s, "cases");
         Map<String, Player> enLigne = new HashMap<>();
         List<String> noms = new ArrayList<>();
-        java.util.Set<String> recentsMin = new java.util.HashSet<>();
+        Set<String> recentsMin = new java.util.HashSet<>();
         for (String n : recents) {
             String k = n.toLowerCase(Locale.ROOT);
             if (!n.equalsIgnoreCase(p.getName()) && recentsMin.add(k)) {

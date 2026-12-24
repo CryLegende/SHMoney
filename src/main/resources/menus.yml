@@ -1,5 +1,6 @@
 # Pages du menu de /money. Chaque objet a une case, une icône (matière Minecraft, ou TETE_JOUEUR pour la tête du joueur),
-# un nom et une description (lore).
+# un nom, une description (lore) et des actions au clic (clic). brillant: true le fait briller comme un objet enchanté.
+# Les cases vont de 0 (en haut à gauche) à 53 ; une liste de cases accepte des plages, « 10-16 ».
 #
 # Dans les textes : codes &, placeholders de PlaceholderAPI (%...%), et valeurs du plugin entre accolades.
 #   {solde} {joueur} {banque}             {banque} = argent de la banque de l'île (config.yml, menu.banque)
@@ -257,9 +258,11 @@ historique:
   titre: "&8&lMenu &8| Historique"
   lignes: 6
   bordure: false
-  vitres: ["45-53"]
+  vitres:
+    - "45-53"
   # Cases des mouvements, du plus récent au plus ancien.
-  cases: ["0-44"]
+  cases:
+    - "0-44"
   # [si:mot] un petit mot accompagne l'envoi ({mot}). [si:objets] un clic montre les objets vendus ou achetés (page
   # « detail »), [si:sans-objets] une vente dont les objets ne sont pas gardés (sources.yml, details).
   ligne:
@@ -350,7 +353,11 @@ sources:
   titre: "&8&lHistorique &8| Sources"
   lignes: 6
   bordure: true
-  cases: ["10-16", "19-25", "28-34", "37-43"]
+  cases:
+    - "10-16"
+    - "19-25"
+    - "28-34"
+    - "37-43"
   toutes:
     case: 4
     icone: HOPPER
@@ -395,8 +402,10 @@ detail:
   titre: "&8&lHistorique &8| Objets"
   lignes: 6
   bordure: false
-  vitres: ["45-53"]
-  cases: ["0-44"]
+  vitres:
+    - "45-53"
+  cases:
+    - "0-44"
   objet:
     lore:
       - "&7x{quantite}"
@@ -443,7 +452,11 @@ gains:
   titre: "&8&lMenu &8| Mes gains"
   lignes: 6
   bordure: true
-  cases: ["10-16", "19-25", "28-34", "37-43"]
+  cases:
+    - "10-16"
+    - "19-25"
+    - "28-34"
+    - "37-43"
   source:
     nom: "&e{source}"
     lore-entrees:
@@ -518,10 +531,13 @@ banque:
   titre: "&8&lBanque &8| Historique"
   lignes: 6
   bordure: false
-  vitres: ["45-53"]
-  accent: ["36-44"]
+  vitres:
+    - "45-53"
+  accent:
+    - "36-44"
   # Cases des lignes, de la plus récente à la plus ancienne.
-  cases: ["0-35"]
+  cases:
+    - "0-35"
   ligne:
     nom-entree: "&a+{montant} SHCoins"
     nom-sortie: "&c-{montant} SHCoins"
@@ -554,6 +570,17 @@ banque:
         - "&8{quand}"
         - ""
         - "&7Ajustement du staff"
+        - "[si:plusieurs]&7En {nombre} fois"
+        - ""
+    # Paliers d'une amélioration de l'île payés par la banque.
+    ameliorations:
+      icone: TETE
+      lore:
+        - "&8{quand}"
+        - ""
+        - "&7{source}"
+        - "[sinon:entree]&7Acheté par &f{joueur}"
+        - "[si:entree]&7Rendu après un achat annulé"
         - "[si:plusieurs]&7En {nombre} fois"
         - ""
     # Entrées = ventes des shops, sorties = rachats payés par la banque.
@@ -680,8 +707,11 @@ envoyer:
   titre: "&8&lMenu &8| Envoyer de l'argent"
   lignes: 6
   bordure: false
-  vitres: ["0-8", "45-53"]
-  cases: ["9-44"]
+  vitres:
+    - "0-8"
+    - "45-53"
+  cases:
+    - "9-44"
   recents: 9
   info:
     case: 4
@@ -731,8 +761,11 @@ demander:
   titre: "&8&lMenu &8| Demander de l'argent"
   lignes: 6
   bordure: false
-  vitres: ["0-8", "45-53"]
-  cases: ["9-44"]
+  vitres:
+    - "0-8"
+    - "45-53"
+  cases:
+    - "9-44"
   info:
     case: 4
     icone: GOLD_NUGGET
@@ -787,7 +820,9 @@ gagner:
         - ""
     quetes:
       case: 20
-      paliers: [1, 2]
+      paliers:
+        - 1
+        - 2
       icone: WRITABLE_BOOK
       nom: "&eFaites vos quêtes"
       lore:
@@ -800,7 +835,9 @@ gagner:
         - "[joueur] quest"
     vendre:
       case: 22
-      paliers: [1, 2]
+      paliers:
+        - 1
+        - 2
       icone: HOPPER
       nom: "&aVendez vos récoltes"
       lore:
@@ -813,7 +850,9 @@ gagner:
         - "[joueur] vendre"
     hdv:
       case: 24
-      paliers: [1, 2]
+      paliers:
+        - 1
+        - 2
       icone: BELL
       nom: "&6Vendez à l'hôtel des ventes"
       lore:
@@ -826,7 +865,9 @@ gagner:
         - "[joueur] hdv"
     evenements:
       case: 31
-      paliers: [1, 2]
+      paliers:
+        - 1
+        - 2
       icone: FIREWORK_ROCKET
       nom: "&dParticipez aux événements"
       lore:
@@ -836,7 +877,10 @@ gagner:
         - ""
     collecteur:
       case: 20
-      paliers: [3, 4, 5]
+      paliers:
+        - 3
+        - 4
+        - 5
       icone: CHEST
       nom: "&aCollecteur en vente automatique"
       lore:
@@ -846,7 +890,10 @@ gagner:
         - ""
     shops:
       case: 22
-      paliers: [3, 4, 5]
+      paliers:
+        - 3
+        - 4
+        - 5
       icone: OAK_SIGN
       nom: "&eOuvrez un shop"
       lore:
@@ -856,7 +903,10 @@ gagner:
         - ""
     baton:
       case: 24
-      paliers: [3, 4, 5]
+      paliers:
+        - 3
+        - 4
+        - 5
       icone: BLAZE_ROD
       nom: "&6Bâton de vente"
       lore:
@@ -866,7 +916,10 @@ gagner:
         - ""
     hdv-gros:
       case: 31
-      paliers: [3, 4, 5]
+      paliers:
+        - 3
+        - 4
+        - 5
       icone: BELL
       nom: "&6Hôtel des ventes"
       lore:

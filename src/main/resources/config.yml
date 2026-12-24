@@ -74,13 +74,15 @@ journal:
 banque:
   # Historique des banques d'île gardé N jours.
   garder-jours: 90
-  # Sources dont chaque joueur a ses lignes (dépôts et retraits d'un membre, casino, staff) : ses mouvements de même source
-  # et même sens sont réunis tant que la ligne a bougé il y a moins de fusion-minutes, dans le même jour. Toutes les autres
-  # sources (ventes automatiques des coffres, des shops...) font une seule ligne par île, source, sens et jour.
+  # Sources dont chaque joueur a ses lignes (dépôts et retraits d'un membre, casino, staff, améliorations) : ses mouvements
+  # de même source et même sens sont réunis tant que la ligne a bougé il y a moins de fusion-minutes, dans le même jour.
+  # Toutes les autres sources (ventes automatiques des coffres, des shops...) font une seule ligne par île, source, sens
+  # et jour.
   par-joueur:
     - membre
     - casino
     - staff
+    - ameliorations
   fusion-minutes: 10
   # Commandes qui ouvrent l'historique de la banque de l'île à la place de celui de SuperiorSkyblock2.
   commandes:
@@ -158,15 +160,14 @@ menu:
   ile: '%superior_island_exists%'
   banque: '%superior_island_bank_raw%'
 
+# Un son vide est muet.
 sons:
+  # Clic dans le menu, demande de confirmation.
   clic:
     son: item.book.page_turn
     volume: 0.8
     hauteur: 1.0
-  ok:
-    son: entity.experience_orb.pickup
-    volume: 0.7
-    hauteur: 1.2
+  # Refus : rien n'est parti.
   erreur:
     son: block.note_block.bass
     volume: 0.8
