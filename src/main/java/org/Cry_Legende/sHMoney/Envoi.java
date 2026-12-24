@@ -69,13 +69,10 @@ final class Envoi implements Listener {
             return;
         }
         Saisie s = lire(p, mots, 2);
-        if (s.etat() == Saisie.Etat.ILLISIBLE) {
-            // EssentialsX répond lui-même
-            return;
-        }
-        if (s.etat() == Saisie.Etat.AMBIGU) {
+        if (s.etat() != Saisie.Etat.OK) {
+            // rien ne passe à EssentialsX : « 3b » y vaut 3 milliards, payés sans confirmation
             e.setCancelled(true);
-            refuser(p, "mot.montant-ambigu");
+            refuser(p, s.etat() == Saisie.Etat.AMBIGU ? "mot.montant-ambigu" : "envoi.montant-illisible");
             return;
         }
         String mot = r.motLongueur == 0 ? "" : Saisie.mot(s.mot());
@@ -182,10 +179,15 @@ final class Envoi implements Listener {
         return seuil.signum() > 0 && montant.compareTo(seuil) >= 0;
     }
 
-    /** Message de chat avec un bouton Confirmer (valable une fois, quelques secondes) qui lance le /pay. */
-    private void demanderConfirmation(Player p, String label, String cible, BigDecimal montant, String mot) {
+    /**
+     * Message de chat avec un bouton Confirmer (valable une fois, quelques secondes) qui lance le /pay. Un début de pseudo y
+     * prend le pseudo entier : le joueur lit à qui il envoie, et le clic paie celui-là, même si un autre s'est connecté.
+     */
+    private void demanderConfirmation(Player p, String label, String tape, BigDecimal montant, String mot) {
         Textes t = plugin.textes();
         Reglages r = plugin.reglages();
+        OfflinePlayer vise = Commandes.trouver(p, tape);
+        String cible = vise == null ? tape : vise.getName();
         Component bouton = t.chat(t.texte("envoi.bouton-confirmer"))
                 .clickEvent(ClickEvent.callback(a -> {
                     if (a instanceof Player q && q.getUniqueId().equals(p.getUniqueId()) && q.isOnline()) {

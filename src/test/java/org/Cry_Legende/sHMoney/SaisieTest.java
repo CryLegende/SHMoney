@@ -83,6 +83,14 @@ class SaisieTest {
         etat(Saisie.Etat.ILLISIBLE, "confirmer");
     }
 
+    /** Ce qu'EssentialsX lirait à sa façon (3 et 2 000 milliards, 5 millions) sans confirmation : jamais laissé passer. */
+    @Test
+    void ceQuEssentialsLiraitAutrementEstRefuse() {
+        for (String montant : new String[]{"3b", "1.25B", "2t", "5.m", "12.34.56m", "200000000000"}) {
+            etat(Saisie.Etat.ILLISIBLE, montant);
+        }
+    }
+
     @Test
     void lesChampsDUneFenetreNeSeMelangentPas() {
         Saisie s = Saisie.exacte("pay Bruno 500 100 spawners".split(" "), 2, "confirmer", MAX);

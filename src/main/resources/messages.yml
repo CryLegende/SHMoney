@@ -42,6 +42,8 @@ envoi:
   bouton-confirmer: "&a&l[Confirmer]"
   # Client sans dialogue (version trop ancienne) : un clic propose /pay dans la barre de chat.
   sans-dialogue: "&7&l« &a&lSH &8&l» &7Tapez &e/pay <joueur> <montant> [mot]&7. &8(Cliquez)"
+  # /pay avec un montant qui ne se lit pas ou plus haut que envoi.maximum : rien n'est envoyé.
+  montant-illisible: "&7&l« &c&lSH &8&l» &7Ce montant ne se lit pas. Écrivez 50000, 50k ou 1,5M."
   dialogue:
     lignes:
       - "&7&l« &a&lSkyHand &8&l»"
