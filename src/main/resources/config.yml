@@ -97,7 +97,7 @@ banque:
   mot-money: banque
 
 envoi:
-  # /pay au-dessus de ce montant demande une confirmation (clic dans le chat, ou la même commande avec le mot de
+  # /pay demande une confirmation à partir de ce montant (clic dans le chat, ou la même commande avec le mot de
   # confirmation à la fin). 0 = jamais.
   confirmation-au-dessus: 1000000
   # Durée pendant laquelle le bouton Confirmer marche, en secondes.

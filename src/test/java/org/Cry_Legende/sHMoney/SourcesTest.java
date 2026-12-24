@@ -47,11 +47,9 @@ class SourcesTest {
         assertEquals("coffres", s.banqueAncien);
         assertEquals("casino", s.source("SHCasino", null));
         assertEquals("shops", s.source("SHShopJoueur", null));
-        assertTrue(s.reglesDeClasse("SHCoffres"));
-        assertEquals("coffres-reprise", s.source("SHCoffres", List.of("org.Cry_Legende.sHCoffres.LienIle",
-                "org.Cry_Legende.sHCoffres.Reprise")));
         assertEquals("coffres", s.source("SHCoffres", List.of("org.Cry_Legende.sHCoffres.VenteAuto")));
         assertEquals("PLAYER_HEAD", s.get("membre").icone());
+        // plus aucune règle ne la donne, mais l'historique des joueurs en a encore des lignes
         assertEquals("SUNFLOWER", s.get("coffres-reprise").icone());
     }
 

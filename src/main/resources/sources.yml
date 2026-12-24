@@ -162,9 +162,6 @@ regles:
   DeluxeMenus: menus
 
 regles-par-classe:
-  - plugin: SHCoffres
-    classe: org.Cry_Legende.sHCoffres.Reprise
-    source: coffres-reprise
   - plugin: SHShop
     classe: org.Cry_Legende.sHShop.batons
     source: baton
