@@ -38,8 +38,9 @@ et détruit par source sur tout le serveur).
 
 `/pay` accepte aussi `50k`, `1,5M`, `2md` ou `50.000.000`, et demande une confirmation au-dessus d'un montant réglable
 (clic sur Confirmer, ou la même commande avec `confirmer` à la fin). La confirmation donne le pseudo entier du joueur payé,
-même quand seul son début a été tapé. Un montant que SHMoney ne lit pas est refusé : EssentialsX y verrait autre chose (`3b`
-vaut 3 milliards pour lui). `/pay <joueur>` seul ouvre une fenêtre pour le montant. Le virement reste celui d'EssentialsX.
+même quand seul son début a été tapé. `/pay 500 Bob` est lu comme `/pay Bob 500` ; avec deux nombres (un pseudo en chiffres),
+le premier reste le joueur. Un montant que SHMoney ne lit pas est refusé : EssentialsX y verrait autre chose (`3b` vaut 3
+milliards pour lui). `/pay <joueur>` seul ouvre une fenêtre pour le montant. Le virement reste celui d'EssentialsX.
 
 L'argent reçu par `/pay` pendant l'absence d'un joueur lui est dit à sa connexion : un titre et une ligne par joueur dans
 le chat, ou rien avec `absence.message: false` (il se lit alors par `%shmoney_absence%`). Il n'est retiré de la base qu'une

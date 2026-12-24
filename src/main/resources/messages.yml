@@ -42,8 +42,10 @@ envoi:
   bouton-confirmer: "&a&l[Confirmer]"
   # Client sans dialogue (version trop ancienne) : un clic propose /pay dans la barre de chat.
   sans-dialogue: "&7&l« &a&lSH &8&l» &7Tapez &e/pay <joueur> <montant> [mot]&7. &8(Cliquez)"
-  # /pay avec un montant qui ne se lit pas ou plus haut que envoi.maximum : rien n'est envoyé.
+  # /pay avec un montant qui ne se lit pas : rien n'est envoyé.
   montant-illisible: "&7&l« &c&lSH &8&l» &7Ce montant ne se lit pas. Écrivez 50000, 50k ou 1,5M."
+  # /pay et /money demander au-dessus de envoi.maximum (config.yml) : rien n'est envoyé.
+  montant-trop-haut: "&7&l« &c&lSH &8&l» &7Le maximum est de &c{max} SHCoins&7."
   dialogue:
     lignes:
       - "&7&l« &a&lSkyHand &8&l»"
@@ -65,6 +67,7 @@ envoi:
   erreur-inconnu: "&cAucun joueur nommé {joueur}."
   erreur-soi-meme: "&cVous ne pouvez pas vous envoyer d'argent."
   erreur-montant: "&cCe montant ne se lit pas. Écrivez par exemple 50000, 50k ou 1,5M."
+  erreur-maximum: "&cLe maximum est de {max} SHCoins."
   erreur-fonds: "&cVous n'avez pas assez d'argent."
   confirmation:
     lignes:

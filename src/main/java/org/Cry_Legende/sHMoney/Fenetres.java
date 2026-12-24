@@ -105,9 +105,9 @@ final class Fenetres {
             erreur(p, g, x, g.textes + ".erreur-soi-meme");
             return;
         }
-        BigDecimal montant = Montants.lire(x.montant(), r.maximum);
-        if (montant == null) {
-            erreur(p, g, x, "envoi.erreur-montant");
+        BigDecimal montant = Montants.lire(x.montant());
+        if (montant == null || montant.compareTo(r.maximum) > 0) {
+            erreur(p, g, x, montant == null ? "envoi.erreur-montant" : "envoi.erreur-maximum");
             return;
         }
         String suite = cible.getName() + " " + Montants.brut(montant) + (x.mot().isEmpty() ? "" : " " + x.mot());
@@ -143,6 +143,7 @@ final class Fenetres {
 
     private void erreur(Player p, Genre g, Ecrit x, String cle) {
         plugin.reglages().sonErreur.jouer(p);
-        ouvrir(p, g, x, plugin.textes().texte(cle, "joueur", x.joueur()));
+        ouvrir(p, g, x, plugin.textes().texte(cle, "joueur", x.joueur(),
+                "max", Montants.nombre(plugin.reglages().maximum.doubleValue())));
     }
 }

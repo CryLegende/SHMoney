@@ -14,8 +14,8 @@ final class Montants {
     private Montants() {
     }
 
-    /** Le montant écrit, positif et à 2 décimales au plus (le reste est coupé), ou null s'il ne se lit pas ou dépasse le maximum. */
-    static BigDecimal lire(String texte, BigDecimal maximum) {
+    /** Le montant écrit, positif et à 2 décimales au plus (le reste est coupé), ou null s'il ne se lit pas. */
+    static BigDecimal lire(String texte) {
         if (texte == null) {
             return null;
         }
@@ -75,7 +75,7 @@ final class Montants {
             return null;
         }
         v = v.setScale(2, RoundingMode.DOWN);
-        if (v.signum() <= 0 || (maximum != null && v.compareTo(maximum) > 0)) {
+        if (v.signum() <= 0) {
             return null;
         }
         return v.stripTrailingZeros();

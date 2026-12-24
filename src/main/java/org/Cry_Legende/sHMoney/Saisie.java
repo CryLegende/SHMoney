@@ -17,6 +17,8 @@ record Saisie(Etat etat, BigDecimal montant, String mot, boolean confirme) {
         OK,
         /** Pas de montant lisible. */
         ILLISIBLE,
+        /** Un montant lisible, au-dessus du maximum. */
+        TROP_HAUT,
         /** Le montant ne se sépare pas à coup sûr de ce qui suit. */
         AMBIGU
     }
@@ -26,6 +28,30 @@ record Saisie(Etat etat, BigDecimal montant, String mot, boolean confirme) {
     private static final Pattern MILLIERS = Pattern.compile("[0-9]{3}");
     private static final Pattern FIN_DE_MILLIERS = Pattern.compile("[0-9]{3}(?:[.,][0-9]{1,2})?(?:k|m|md)?");
     private static final Set<String> MULTIPLES = Set.of("k", "m", "md");
+    /** Un nombre bien ou mal écrit, suffixes d'EssentialsX compris : « 50k », « 000 », « 5. », « 3b ». */
+    private static final Pattern CHIFFRES = Pattern.compile("[0-9][0-9.,_']*(?:k|m|md|b|t)?");
+    /** Un pseudo entier fait au moins 3 caractères, après le point d'un joueur Bedrock. */
+    private static final Pattern PSEUDO = Pattern.compile("\\.?[a-z0-9_]{3,}");
+
+    /** Les mots d'un /pay, le pseudo avant le montant : « /pay 500 Bob merci » se lit « /pay Bob 500 merci ». */
+    static String[] pseudoDAbord(String[] mots) {
+        if (mots.length < 3 || !inverses(mots[1].toLowerCase(Locale.ROOT), mots[2].toLowerCase(Locale.ROOT))) {
+            return mots;
+        }
+        String[] m = mots.clone();
+        m[1] = mots[2];
+        m[2] = mots[1];
+        return m;
+    }
+
+    /**
+     * Un montant, puis un pseudo. Un second mot en chiffres (« 10 000 Bob », ou un pseudo comme « 500 ») ou trop court pour un
+     * pseudo (« 500 k Bob ») peut être la fin d'un montant : l'ordre reste celui de la commande.
+     */
+    private static boolean inverses(String premier, String second) {
+        return CHIFFRES.matcher(premier).matches() && Montants.lire(premier) != null
+                && PSEUDO.matcher(second).matches() && !CHIFFRES.matcher(second).matches() && Montants.lire(second) == null;
+    }
 
     /** Lit les mots à partir de « debut ». */
     static Saisie lire(String[] mots, int debut, String motConfirmer, BigDecimal maximum) {
@@ -39,29 +65,33 @@ record Saisie(Etat etat, BigDecimal montant, String mot, boolean confirme) {
             m[i] = m[i].toLowerCase(Locale.ROOT);
         }
         if (m.length == 1 || montantAvecEspaces(m)) {
-            BigDecimal v = Montants.lire(String.join("", m), maximum);
-            return new Saisie(v == null ? Etat.ILLISIBLE : Etat.OK, v, "", confirme);
+            return de(Montants.lire(String.join("", m)), maximum, "", confirme);
         }
-        BigDecimal v = Montants.lire(m[0], maximum);
+        BigDecimal v = Montants.lire(m[0]);
         if (v == null) {
-            return new Saisie(Etat.ILLISIBLE, null, "", confirme);
+            return de(null, maximum, "", confirme);
         }
         boolean milliers = DEBUT_DE_MILLIERS.matcher(m[0]).matches() && FIN_DE_MILLIERS.matcher(m[1]).matches();
         if (milliers || MULTIPLES.contains(m[1]) || Arrays.stream(m).allMatch(x -> NOMBRE.matcher(x).matches())) {
             return new Saisie(Etat.AMBIGU, null, "", confirme);
         }
-        return new Saisie(Etat.OK, v, String.join(" ", Arrays.copyOfRange(mots, debut + 1, fin)), confirme);
+        return de(v, maximum, String.join(" ", Arrays.copyOfRange(mots, debut + 1, fin)), confirme);
+    }
+
+    /** Ce montant (null : illisible) avec son petit mot, s'il ne dépasse pas le maximum. */
+    private static Saisie de(BigDecimal montant, BigDecimal maximum, String mot, boolean confirme) {
+        if (montant == null || montant.compareTo(maximum) > 0) {
+            return new Saisie(montant == null ? Etat.ILLISIBLE : Etat.TROP_HAUT, null, "", confirme);
+        }
+        return new Saisie(Etat.OK, montant, mot, confirme);
     }
 
     /** Pareil quand le montant est le premier mot à coup sûr (les champs d'une fenêtre) : tout le reste est le petit mot. */
     static Saisie exacte(String[] mots, int debut, String motConfirmer, BigDecimal maximum) {
         boolean confirme = confirme(mots, debut, motConfirmer);
         int fin = mots.length - (confirme ? 1 : 0);
-        BigDecimal v = fin <= debut ? null : Montants.lire(mots[debut], maximum);
-        if (v == null) {
-            return new Saisie(Etat.ILLISIBLE, null, "", confirme);
-        }
-        return new Saisie(Etat.OK, v, String.join(" ", Arrays.copyOfRange(mots, debut + 1, fin)), confirme);
+        return fin <= debut ? de(null, maximum, "", confirme)
+                : de(Montants.lire(mots[debut]), maximum, String.join(" ", Arrays.copyOfRange(mots, debut + 1, fin)), confirme);
     }
 
     private static boolean confirme(String[] mots, int debut, String motConfirmer) {

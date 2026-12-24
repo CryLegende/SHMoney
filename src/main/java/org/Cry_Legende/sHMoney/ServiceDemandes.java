@@ -64,7 +64,7 @@ final class ServiceDemandes {
         }
         Saisie s = plugin.envoi().lire(p, args, 2);
         if (s.etat() != Saisie.Etat.OK) {
-            refus(p, s.etat() == Saisie.Etat.AMBIGU ? "mot.montant-ambigu" : "demande.montant-illisible");
+            plugin.envoi().refuser(p, s, "demande.montant-illisible");
             return;
         }
         String mot = plugin.reglages().motLongueur == 0 ? "" : Saisie.mot(s.mot());

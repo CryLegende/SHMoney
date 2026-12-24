@@ -1,7 +1,9 @@
 package org.Cry_Legende.sHMoney;
 
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -79,14 +81,57 @@ class SaisieTest {
         etat(Saisie.Etat.ILLISIBLE, "-500");
         etat(Saisie.Etat.ILLISIBLE, "6e6");
         etat(Saisie.Etat.ILLISIBLE, "0");
-        etat(Saisie.Etat.ILLISIBLE, "200000000000");
         etat(Saisie.Etat.ILLISIBLE, "confirmer");
+    }
+
+    @Test
+    void unMontantTropHautNEstPasUnMontantIllisible() {
+        ok("100000000000", "100000000000", "", false);
+        for (String montant : new String[]{"100000000000,01", "200000000000", "200md", "200 md", "200 000 000 000", "200md merci",
+                "200000000000 confirmer"}) {
+            etat(Saisie.Etat.TROP_HAUT, montant);
+        }
+        etat(Saisie.Etat.AMBIGU, "200000000000 5");
+        assertEquals(Saisie.Etat.TROP_HAUT, Saisie.exacte("pay Bruno 200md merci".split(" "), 2, "confirmer", MAX).etat());
+        Textes t = new Textes(YamlConfiguration.loadConfiguration(new File("src/main/resources/messages.yml")));
+        for (String cle : new String[]{"envoi.montant-trop-haut", "envoi.erreur-maximum"}) {
+            assertTrue(t.texte(cle, "max", Montants.nombre(MAX.doubleValue())).contains("100 000 000 000 SHCoins"), cle);
+        }
+    }
+
+    /** « /pay <suite> » : les mots tels que la suite de la commande les lit, le pseudo d'abord. */
+    private static String remis(String suite) {
+        return String.join(" ", Saisie.pseudoDAbord(("pay " + suite).split(" "))).substring(4);
+    }
+
+    @Test
+    void leMontantTapeAvantLePseudo() {
+        assertEquals("Bob 500", remis("500 Bob"));
+        assertEquals("Bob 1,5M", remis("1,5M Bob"));
+        assertEquals("Bob 50.000.000 confirmer", remis("50.000.000 Bob confirmer"));
+        assertEquals("Bob 500 merci pour les 3 spawners", remis("500 Bob merci pour les 3 spawners"));
+        assertEquals("Bob 200md", remis("200md Bob"), "trop haut : la phrase du maximum, pas « illisible »");
+        assertEquals(".Bob_2 500", remis("500 .Bob_2"), "joueur Bedrock");
+        assertEquals("2Pac 500", remis("500 2Pac"), "un pseudo qui commence par un chiffre");
+        Saisie s = Saisie.lire(Saisie.pseudoDAbord("pay 2000000 Bob merci confirmer".split(" ")), 2, "confirmer", MAX);
+        assertEquals(0, new BigDecimal("2000000").compareTo(s.montant()));
+        assertEquals("merci", s.mot());
+        assertTrue(s.confirme());
+    }
+
+    @Test
+    void lOrdreNormalPrimeDesQueLeSecondMotPeutEtreUnMontant() {
+        for (String suite : new String[]{"Bob 500", "Bob 500 merci", "500 1000", "100k 50k", "500 1000 Bob", "1000 _500_",
+                "10 000 Bob", "10 500 Bob", "1,5 M Bob", "500 k Bob", "2 md Bob", "500 3b", "500 5.", "500 -5", "500 €", "500 *", "500",
+                "3b Bob", "0 Bob", "-5 Bob", "1e3 Bob", "Bob merci"}) {
+            assertEquals(suite, remis(suite));
+        }
     }
 
     /** Ce qu'EssentialsX lirait à sa façon (3 et 2 000 milliards, 5 millions) sans confirmation : jamais laissé passer. */
     @Test
     void ceQuEssentialsLiraitAutrementEstRefuse() {
-        for (String montant : new String[]{"3b", "1.25B", "2t", "5.m", "12.34.56m", "200000000000"}) {
+        for (String montant : new String[]{"3b", "1.25B", "2t", "5.m", "12.34.56m"}) {
             etat(Saisie.Etat.ILLISIBLE, montant);
         }
     }

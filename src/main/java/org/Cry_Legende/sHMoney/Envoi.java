@@ -19,10 +19,10 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
- * L'envoi d'argent. Un /pay tapé avec « 50k », « 1,5M » ou « 50.000.000 » part avec le montant en chiffres ; au-dessus du
- * seuil, il attend une confirmation (clic dans le chat, ou la même commande avec « confirmer » à la fin). « /pay Pseudo »
- * seul ouvre la fenêtre du montant. Dans tous les cas c'est le /pay d'EssentialsX qui fait le virement, avec ses règles et
- * ses messages.
+ * L'envoi d'argent. Un /pay tapé avec « 50k », « 1,5M » ou « 50.000.000 » part avec le montant en chiffres, même écrit avant
+ * le pseudo ; au-dessus du seuil, il attend une confirmation (clic dans le chat, ou la même commande avec « confirmer » à la
+ * fin). « /pay Pseudo » seul ouvre la fenêtre du montant. Dans tous les cas c'est le /pay d'EssentialsX qui fait le virement,
+ * avec ses règles et ses messages.
  *
  * <p>Un petit mot peut suivre le montant. EssentialsX ne le connaît pas : la commande est retenue, le mot vérifié (longueur,
  * joueur muet), puis le /pay repart sans lui et le mot rejoint le virement s'il a bien lieu. La commande passe par ici après
@@ -56,10 +56,11 @@ final class Envoi implements Listener {
         String label = mots[0].toLowerCase(Locale.ROOT);
         String nu = label.startsWith("essentials:") ? label.substring("essentials:".length()) : label;
         Reglages r = plugin.reglages();
-        String cible = mots[1];
-        if (!r.commandesEnvoi.contains(nu) || cible.startsWith("*")) {
+        if (!r.commandesEnvoi.contains(nu) || mots[1].startsWith("*")) {
             return;
         }
+        mots = Saisie.pseudoDAbord(mots);
+        String cible = mots[1];
         Player p = e.getPlayer();
         if (mots.length == 2) {
             OfflinePlayer vise = Commandes.trouver(p, cible);
@@ -73,7 +74,7 @@ final class Envoi implements Listener {
         if (s.etat() != Saisie.Etat.OK) {
             // rien ne passe à EssentialsX : « 3b » y vaut 3 milliards, payés sans confirmation
             e.setCancelled(true);
-            refuser(p, s.etat() == Saisie.Etat.AMBIGU ? "mot.montant-ambigu" : "envoi.montant-illisible");
+            refuser(p, s, "envoi.montant-illisible");
             return;
         }
         String mot = r.motLongueur == 0 ? "" : Saisie.mot(s.mot());
@@ -207,6 +208,15 @@ final class Envoi implements Listener {
      */
     static String destinataire(String tape, String trouve, Predicate<String> connu) {
         return trouve == null || !trouve.equalsIgnoreCase(tape) && connu.test(tape) ? tape : trouve;
+    }
+
+    /** Dit pourquoi ce montant ne va pas ; « illisible » : la clé du message quand il ne se lit pas. */
+    void refuser(Player p, Saisie s, String illisible) {
+        switch (s.etat()) {
+            case AMBIGU -> refuser(p, "mot.montant-ambigu");
+            case TROP_HAUT -> refuser(p, "envoi.montant-trop-haut", "max", Montants.nombre(plugin.reglages().maximum.doubleValue()));
+            default -> refuser(p, illisible);
+        }
     }
 
     void refuser(Player p, String cle, String... remplacements) {

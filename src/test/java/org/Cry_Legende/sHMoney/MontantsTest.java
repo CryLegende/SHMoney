@@ -9,10 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 class MontantsTest {
 
-    private static final BigDecimal MAX = new BigDecimal("100000000000");
-
     private static String lu(String texte) {
-        BigDecimal v = Montants.lire(texte, MAX);
+        BigDecimal v = Montants.lire(texte);
         return v == null ? null : Montants.brut(v);
     }
 
@@ -66,7 +64,6 @@ class MontantsTest {
         assertNull(lu("5."));
         assertNull(lu("12.34.56"));
         assertNull(lu("1.2.3,4,5"));
-        assertNull(lu("200md"), "au-dessus du maximum");
     }
 
     @Test
