@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * /money et /bal : sans argument le menu, avec un pseudo l'argent de ce joueur et des boutons pour le payer ou échanger avec
@@ -64,7 +66,7 @@ final class Commandes implements CommandExecutor, TabCompleter {
             t.envoyer(sender, "commande.permission");
             return true;
         }
-        OfflinePlayer cible = trouver(args[0]);
+        OfflinePlayer cible = trouver(sender, args[0]);
         if (cible == null) {
             t.envoyer(sender, "solde.inconnu", "joueur", args[0]);
             return true;
@@ -98,17 +100,32 @@ final class Commandes implements CommandExecutor, TabCompleter {
         }
     }
 
-    /** Joueur connecté (début du pseudo accepté) ou déjà venu, ou null. */
-    static OfflinePlayer trouver(String nom) {
-        Player enLigne = Bukkit.getPlayerExact(nom);
-        if (enLigne == null) {
-            enLigne = Bukkit.getPlayer(nom);
-        }
-        if (enLigne != null) {
-            return enLigne;
+    /** Joueur de ce pseudo, connecté ou déjà venu, sinon joueur connecté dont le pseudo commence ainsi ; null sans aucun des deux. */
+    static OfflinePlayer trouver(CommandSender qui, String nom) {
+        Player exact = Bukkit.getPlayerExact(nom);
+        if (exact != null) {
+            return exact;
         }
         OfflinePlayer o = Bukkit.getOfflinePlayerIfCached(nom);
-        return o != null && o.getName() != null && o.hasPlayedBefore() ? o : null;
+        return o != null && o.getName() != null && o.hasPlayedBefore() ? o : parDebut(qui, nom);
+    }
+
+    /** Joueur connecté que « qui » voit, dont le pseudo commence ainsi, ou null. */
+    static Player parDebut(CommandSender qui, String debut) {
+        return parDebut(Bukkit.getOnlinePlayers(), Player::getName, p -> !(qui instanceof Player v) || v.canSee(p), debut);
+    }
+
+    /** Parmi ceux qui sont visibles, le nom le plus court qui commence ainsi (majuscules ignorées), ou null. */
+    static <T> T parDebut(Iterable<? extends T> tous, Function<T, String> nom, Predicate<T> visible, String debut) {
+        T trouve = null;
+        for (T x : tous) {
+            String n = nom.apply(x);
+            if (n.regionMatches(true, 0, debut, 0, debut.length()) && (trouve == null || n.length() < nom.apply(trouve).length())
+                    && visible.test(x)) {
+                trouve = x;
+            }
+        }
+        return trouve;
     }
 
     private void admin(CommandSender s, String[] args) {
@@ -138,7 +155,7 @@ final class Commandes implements CommandExecutor, TabCompleter {
             t.envoyer(s, "admin.usage-journal");
             return;
         }
-        OfflinePlayer cible = trouver(args[1]);
+        OfflinePlayer cible = trouver(s, args[1]);
         if (cible == null) {
             t.envoyer(s, "solde.inconnu", "joueur", args[1]);
             return;

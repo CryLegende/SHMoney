@@ -154,9 +154,13 @@ final class LienEssentials implements Listener {
                 if (!(appeler(e, "getAmount") instanceof BigDecimal montant) || montant.signum() <= 0) {
                     return;
                 }
-                // Destinataire hors ligne : prévenu à sa prochaine connexion, celui qui envoie le sait
-                if (Bukkit.getPlayer(u) == null) {
+                // Destinataire hors ligne : prévenu à sa prochaine connexion, celui qui envoie le sait. Un joueur caché reçoit son
+                // argent tout de suite, mais celui qui envoie lit la même chose : rien ne lui dit qu'il est là.
+                Player la = Bukkit.getPlayer(u);
+                if (la == null) {
                     plugin.journal().absence(u, payeur.getName(), montant.doubleValue());
+                }
+                if (la == null || !payeur.canSee(la)) {
                     plugin.textes().envoyer(payeur, "envoi.hors-ligne", "joueur", nomCible);
                 }
                 plugin.demandes().payee(payeur.getUniqueId(), u, montant);

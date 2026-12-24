@@ -224,11 +224,8 @@ final class ServiceDemandes {
 
     /** Un joueur connecté que « p » voit, par son pseudo ou le début de son pseudo. */
     private static Player visible(Player p, String nom) {
-        Player v = Bukkit.getPlayerExact(nom);
-        if (v == null) {
-            v = Bukkit.getPlayer(nom);
-        }
-        return v == null || (!v.equals(p) && !p.canSee(v)) ? null : v;
+        Player exact = Bukkit.getPlayerExact(nom);
+        return exact != null && (exact.equals(p) || p.canSee(exact)) ? exact : Commandes.parDebut(p, nom);
     }
 
     private void refus(Player p, String cle, String... remplacements) {

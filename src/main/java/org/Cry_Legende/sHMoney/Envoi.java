@@ -61,7 +61,7 @@ final class Envoi implements Listener {
         }
         Player p = e.getPlayer();
         if (mots.length == 2) {
-            OfflinePlayer vise = Commandes.trouver(cible);
+            OfflinePlayer vise = Commandes.trouver(p, cible);
             if (vise != null && !vise.getUniqueId().equals(p.getUniqueId()) && p.hasPermission("shmoney.use")) {
                 e.setCancelled(true);
                 plugin.fenetres().envoyer(p, vise.getName());
