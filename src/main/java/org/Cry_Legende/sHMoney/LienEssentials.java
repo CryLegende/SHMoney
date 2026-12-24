@@ -204,8 +204,4 @@ final class LienEssentials implements Listener {
             return "";
         }
     }
-
-    void depart(UUID joueur) {
-        envois.remove(joueur);
-    }
 }

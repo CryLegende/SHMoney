@@ -1138,9 +1138,6 @@ final class Menus implements Listener {
             r.sonClic.jouer(p);
             String joueur = action.substring("[demander]".length()).trim();
             plugin.fenetres().demander(p, joueur.isEmpty() ? null : joueur);
-        } else if (a.equals("[cheque]")) {
-            // écriture d'avant « [joueur] cheque », gardée pour un menus.yml qui l'a encore
-            agir(p, ecran, "[joueur] cheque");
         } else if (a.equals("[fermer]")) {
             p.closeInventory();
         }

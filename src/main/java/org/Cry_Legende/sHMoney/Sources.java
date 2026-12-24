@@ -223,8 +223,4 @@ final class Sources {
     Collection<Source> toutes() {
         return sources.values();
     }
-
-    Set<String> ids() {
-        return new HashSet<>(sources.keySet());
-    }
 }

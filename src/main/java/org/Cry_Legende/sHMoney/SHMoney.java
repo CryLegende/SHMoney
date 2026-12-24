@@ -3,6 +3,7 @@ package org.Cry_Legende.sHMoney;
 import net.milkbowl.vault.economy.Economy;
 import org.Cry_Legende.socle.DialogBlindness;
 import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -17,7 +18,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.event.server.PluginEnableEvent;
-import org.bukkit.permissions.Permission;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -69,11 +69,10 @@ public final class SHMoney extends JavaPlugin implements Listener {
 
     @Override
     public void onEnable() {
-        declarerPermissions();
-        for (String f : FICHIERS) {
-            if (!new File(getDataFolder(), f).exists()) {
-                saveResource(f, false);
-            }
+        Socle.demarrer(this);
+        // les trois autres fichiers sont créés par FichierConfig
+        if (!new File(getDataFolder(), "menus.yml").exists()) {
+            saveResource("menus.yml", false);
         }
         YamlConfiguration config;
         try {
@@ -444,16 +443,6 @@ public final class SHMoney extends JavaPlugin implements Listener {
         } catch (IOException | InvalidConfigurationException e) {
             Throwable c = e instanceof InvalidConfigurationException && e.getCause() != null ? e.getCause() : e;
             throw new IllegalArgumentException(nom + " illisible : " + c.getMessage(), e);
-        }
-    }
-
-    /** Un premier chargement à chaud ne déclare pas les permissions de plugin.yml : elles le sont ici. */
-    private void declarerPermissions() {
-        PluginManager pm = getServer().getPluginManager();
-        for (Permission p : getPluginMeta().getPermissions()) {
-            if (pm.getPermission(p.getName()) == null) {
-                pm.addPermission(p);
-            }
         }
     }
 
