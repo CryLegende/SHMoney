@@ -208,7 +208,7 @@ final class Menus implements Listener {
     }
 
     private void afficher(Player p, Vue vue, Donnees d) {
-        if (!p.isOnline()) {
+        if (!SHMoney.present(p)) {
             return;
         }
         ConfigurationSection s = page(vue.page());

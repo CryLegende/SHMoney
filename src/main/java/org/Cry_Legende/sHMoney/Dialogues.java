@@ -101,7 +101,7 @@ final class Dialogues implements Listener {
         }
         attentes.put(p.getUniqueId(), a);
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (attentes.get(p.getUniqueId()) != a || !p.isOnline()) {
+            if (attentes.get(p.getUniqueId()) != a || !SHMoney.present(p)) {
                 return;
             }
             try {
@@ -189,7 +189,7 @@ final class Dialogues implements Listener {
         }
         boolean expire = System.nanoTime() - a.expire() >= 0;
         Runnable suite = () -> {
-            if (!p.isOnline()) {
+            if (!SHMoney.present(p)) {
                 return;
             }
             if (expire) {

@@ -1,7 +1,6 @@
 package org.Cry_Legende.sHMoney;
 
 import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.math.BigDecimal;
@@ -60,12 +59,14 @@ final class Base {
         }
     }
 
-    private final HikariDataSource source;
+    private final Connexions connexions;
     private final String lignes;
     private final String totaux;
     private final String absences;
     private final String banque;
     private final String reperes;
+    /** Vrai une fois les tables vérifiées. */
+    private volatile boolean pretes;
 
     Base(ConfigurationSection c) {
         String prefixe = c.getString("prefixe", "shmoney_");
@@ -87,11 +88,31 @@ final class Base {
         h.setMinimumIdle(1);
         h.setConnectionTimeout(5000);
         h.setPoolName("SHMoney");
-        this.source = new HikariDataSource(h);
+        this.connexions = new Connexions(h);
     }
 
-    void creerTables() throws SQLException {
-        try (Connection co = source.getConnection(); Statement s = co.createStatement()) {
+    /** Une connexion ; les tables manquantes sont créées à la première qui répond. */
+    private Connection connexion() throws SQLException {
+        Connection co = connexions.prendre();
+        if (!pretes) {
+            try {
+                creerTables(co);
+                pretes = true;
+            } catch (SQLException e) {
+                co.close();
+                throw e;
+            }
+        }
+        return co;
+    }
+
+    /** Vérifie que la base répond et que ses tables sont là. */
+    void verifier() throws SQLException {
+        connexion().close();
+    }
+
+    private void creerTables(Connection co) throws SQLException {
+        try (Statement s = co.createStatement()) {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS " + lignes + " ("
                     + "id BIGINT AUTO_INCREMENT PRIMARY KEY,"
                     + "joueur CHAR(36) NOT NULL,"
@@ -151,7 +172,7 @@ final class Base {
      * (même groupe) s'ajoutent à elle. Avec un repère, il est posé dans la même transaction.
      */
     void ecrireBanque(Collection<RegroupementBanque.Ligne> lignesBanque, String repere, long valeurRepere) throws SQLException {
-        try (Connection co = source.getConnection()) {
+        try (Connection co = connexion()) {
             co.setAutoCommit(false);
             try {
                 if (!lignesBanque.isEmpty()) {
@@ -203,7 +224,7 @@ final class Base {
     List<RegroupementBanque.Lue> lignesBanque(UUID ile, int filtre, int nombre, long depuis) throws SQLException {
         String quoi = filtre == 1 ? " AND groupe IS NULL" : filtre == 2 ? " AND groupe IS NOT NULL" : "";
         List<RegroupementBanque.Lue> out = new ArrayList<>();
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("SELECT debut, fin, source, joueur, entree, montant, nombre, groupe FROM "
                      + banque + " WHERE ile = ? AND fin >= ?" + quoi + " ORDER BY fin DESC LIMIT ?")) {
             ps.setString(1, ile.toString());
@@ -224,7 +245,7 @@ final class Base {
     /** Les montants de la banque d'une île depuis « depuis », pour son bilan : {source, entrée, fin, montant}. */
     List<RegroupementBanque.Lue> montantsBanque(UUID ile, long depuis) throws SQLException {
         List<RegroupementBanque.Lue> out = new ArrayList<>();
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("SELECT source, entree, fin, montant FROM " + banque
                      + " WHERE ile = ? AND fin >= ?")) {
             ps.setString(1, ile.toString());
@@ -243,7 +264,7 @@ final class Base {
     /** Ce qui est entré dans chaque banque depuis « depuis », par île et par source. */
     Map<UUID, Map<String, Double>> entreesBanque(long depuis) throws SQLException {
         Map<UUID, Map<String, Double>> out = new HashMap<>();
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("SELECT ile, source, SUM(montant) FROM " + banque
                      + " WHERE fin >= ? AND entree = 1 GROUP BY ile, source")) {
             ps.setLong(1, depuis);
@@ -259,7 +280,7 @@ final class Base {
 
     /** La valeur d'un repère, ou null s'il n'est pas posé. */
     Long repere(String nom) throws SQLException {
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("SELECT valeur FROM " + reperes + " WHERE nom = ?")) {
             ps.setString(1, nom);
             try (ResultSet rs = ps.executeQuery()) {
@@ -270,7 +291,7 @@ final class Base {
 
     /** Pose un repère s'il ne l'est pas encore ; rend sa valeur (l'ancienne s'il l'était). */
     long poserRepereSiAbsent(String nom, long valeur) throws SQLException {
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("INSERT IGNORE INTO " + reperes + " (nom, valeur) VALUES (?, ?)")) {
             ps.setString(1, nom);
             ps.setLong(2, valeur);
@@ -283,7 +304,7 @@ final class Base {
     /** Efface les lignes de banque trop anciennes, par paquets. */
     int purgerBanque(long avant) throws SQLException {
         int n = 0;
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("DELETE FROM " + banque + " WHERE fin < ? LIMIT 5000")) {
             ps.setLong(1, avant);
             int k;
@@ -297,7 +318,7 @@ final class Base {
 
     /** Écrit des lignes et ajoute des totaux, en une transaction. */
     void ecrire(List<Journal.Ligne> nouvelles, Map<Journal.CleTotal, double[]> ajouts) throws SQLException {
-        try (Connection co = source.getConnection()) {
+        try (Connection co = connexion()) {
             co.setAutoCommit(false);
             try {
                 if (!nouvelles.isEmpty()) {
@@ -351,7 +372,7 @@ final class Base {
     List<LigneLue> lignes(UUID joueur, int filtre, String quelle, int nombre, long depuis) throws SQLException {
         String signe = filtre > 0 ? " AND montant > 0" : filtre < 0 ? " AND montant < 0" : "";
         List<LigneLue> out = new ArrayList<>();
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("SELECT id, debut, fin, source, detail, mot, montant, nombre, solde,"
                      + " objets IS NOT NULL FROM " + lignes + " WHERE joueur = ? AND fin >= ?" + signe
                      + (quelle == null ? "" : " AND source = ?") + " ORDER BY fin DESC LIMIT ?")) {
@@ -374,7 +395,7 @@ final class Base {
 
     /** Les objets d'une ligne de ce joueur, vide s'il n'y en a pas. */
     List<Objets.Objet> objets(UUID joueur, long ligne) throws SQLException {
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("SELECT objets FROM " + lignes + " WHERE id = ? AND joueur = ?")) {
             ps.setLong(1, ligne);
             ps.setString(2, joueur.toString());
@@ -390,7 +411,7 @@ final class Base {
     /** Les joueurs à qui ce joueur a envoyé de l'argent (détail des lignes d'envoi), du plus récent au plus ancien : {nom, quand}. */
     List<Object[]> destinataires(UUID joueur, String quelle, int nombre, long depuis) throws SQLException {
         List<Object[]> out = new ArrayList<>();
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("SELECT detail, MAX(fin) m FROM " + lignes
                      + " WHERE joueur = ? AND source = ? AND montant < 0 AND detail <> '' AND fin >= ? GROUP BY detail ORDER BY m DESC LIMIT ?")) {
             ps.setString(1, joueur.toString());
@@ -408,7 +429,7 @@ final class Base {
 
     /** Un envoi reçu par un joueur hors ligne, montré à sa prochaine connexion. */
     void noterAbsence(UUID joueur, String de, double montant, long quand) throws SQLException {
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("INSERT INTO " + absences + " (joueur, de, montant, quand) VALUES (?, ?, ?, ?)")) {
             ps.setString(1, joueur.toString());
             ps.setString(2, de);
@@ -425,7 +446,7 @@ final class Base {
     /** Les envois reçus hors ligne par ce joueur et pas encore montrés, du plus ancien au plus récent. */
     List<Recu> lireAbsences(UUID joueur) throws SQLException {
         List<Recu> out = new ArrayList<>();
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("SELECT id, de, montant FROM " + absences + " WHERE joueur = ? ORDER BY id")) {
             ps.setString(1, joueur.toString());
             try (ResultSet rs = ps.executeQuery()) {
@@ -439,7 +460,7 @@ final class Base {
 
     /** Retire de la table les envois montrés à ce joueur, jusqu'à ce numéro compris. */
     void oublierAbsences(UUID joueur, long dernierId) throws SQLException {
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("DELETE FROM " + absences + " WHERE joueur = ? AND id <= ?")) {
             ps.setString(1, joueur.toString());
             ps.setLong(2, dernierId);
@@ -451,7 +472,7 @@ final class Base {
     Map<String, Totaux> totaux(UUID joueur, LocalDate aujourdhui, int jours) throws SQLException {
         Map<String, Totaux> out = new HashMap<>();
         String qui = joueur == null ? "" : "joueur = ? AND ";
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("SELECT source, jour, SUM(gains), SUM(depenses) FROM " + totaux
                      + " WHERE " + qui + "jour >= ? GROUP BY source, jour")) {
             int i = 1;
@@ -479,7 +500,7 @@ final class Base {
     /** Totaux de tout le serveur par source sur N jours : {entrées, sorties, nombre}. */
     Map<String, double[]> bilan(LocalDate depuis) throws SQLException {
         Map<String, double[]> out = new HashMap<>();
-        try (Connection co = source.getConnection();
+        try (Connection co = connexion();
              PreparedStatement ps = co.prepareStatement("SELECT source, SUM(gains), SUM(depenses), SUM(nombre) FROM " + totaux
                      + " WHERE jour >= ? GROUP BY source")) {
             ps.setDate(1, Date.valueOf(depuis));
@@ -495,7 +516,7 @@ final class Base {
     /** Efface les lignes et les totaux trop anciens, par paquets. */
     int purger(long lignesAvant, LocalDate totauxAvant) throws SQLException {
         int n = 0;
-        try (Connection co = source.getConnection()) {
+        try (Connection co = connexion()) {
             try (PreparedStatement ps = co.prepareStatement("DELETE FROM " + lignes + " WHERE fin < ? LIMIT 5000")) {
                 ps.setLong(1, lignesAvant);
                 int k;
@@ -517,6 +538,6 @@ final class Base {
     }
 
     void fermer() {
-        source.close();
+        connexions.fermer();
     }
 }

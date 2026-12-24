@@ -78,7 +78,7 @@ final class Muets {
 
     private void repondre(Player p, Consumer<Boolean> suite, boolean muet) {
         attendus.remove(p.getUniqueId());
-        if (p.isOnline()) {
+        if (SHMoney.present(p)) {
             suite.accept(muet);
         }
     }

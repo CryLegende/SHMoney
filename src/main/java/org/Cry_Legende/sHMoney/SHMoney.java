@@ -24,6 +24,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +33,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 
 public final class SHMoney extends JavaPlugin implements Listener {
@@ -70,19 +74,17 @@ public final class SHMoney extends JavaPlugin implements Listener {
             }
         }
         YamlConfiguration config;
-        YamlConfiguration menusYaml;
         try {
             config = charger("config.yml");
             reglages = Reglages.lire(config);
-            textes = new Textes(charger("messages.yml"));
-            menusYaml = lire("menus.yml");
-            sources = Sources.lire(charger("sources.yml", Sources.CONTENUS));
-            sources.verifierIcones();
         } catch (RuntimeException e) {
             getLogger().severe("Configuration invalide, plugin désactivé. " + e.getMessage());
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+        textes = ouDuJar("messages.yml", () -> new Textes(charger("messages.yml", CONTENUS_MESSAGES)), Textes::new);
+        YamlConfiguration menusYaml = ouDuJar("menus.yml", () -> lire("menus.yml"), y -> y);
+        sources = ouDuJar("sources.yml", this::lireSources, Sources::lire);
         RegisteredServiceProvider<Economy> rsp = getServer().getServicesManager().getRegistration(Economy.class);
         economie = rsp == null ? null : rsp.getProvider();
         if (economie == null) {
@@ -92,15 +94,16 @@ public final class SHMoney extends JavaPlugin implements Listener {
         }
         try {
             base = new Base(Objects.requireNonNull(config.getConfigurationSection("base-de-donnees"), "section base-de-donnees absente"));
-            base.creerTables();
-        } catch (SQLException | RuntimeException e) {
-            getLogger().log(Level.SEVERE, "Base de données injoignable, plugin désactivé.", e);
-            if (base != null) {
-                base.fermer();
-                base = null;
-            }
+        } catch (RuntimeException e) {
+            getLogger().log(Level.SEVERE, "Section base-de-donnees de config.yml invalide, plugin désactivé.", e);
             getServer().getPluginManager().disablePlugin(this);
             return;
+        }
+        try {
+            base.verifier();
+        } catch (SQLException e) {
+            // /money et la confirmation de /pay marchent sans elle ; le journal garde ses lignes et les écrit dès qu'elle répond
+            getLogger().severe("Base de données injoignable, l'historique attend qu'elle réponde (" + e.getMessage() + ").");
         }
         attribution.ignorer(reglages.pluginsIgnores);
         journal = new Journal(this, base);
@@ -291,7 +294,7 @@ public final class SHMoney extends JavaPlugin implements Listener {
         org.bukkit.entity.Player p = e.getPlayer();
         recus.remove(p.getUniqueId());
         journal.absences(p.getUniqueId()).thenAccept(lus -> {
-            if (lus.isEmpty() || !p.isOnline()) {
+            if (lus.isEmpty() || !present(p)) {
                 return;
             }
             EnvoisRecus envois = EnvoisRecus.de(lus);
@@ -301,7 +304,7 @@ public final class SHMoney extends JavaPlugin implements Listener {
             }
             Map<String, Double> parJoueur = envois.parJoueur();
             Bukkit.getScheduler().runTaskLater(this, () -> {
-                if (!p.isOnline()) {
+                if (!present(p)) {
                     return;
                 }
                 journal.absenceMontree(p.getUniqueId(), envois);
@@ -323,6 +326,11 @@ public final class SHMoney extends JavaPlugin implements Listener {
                 }
             }, 60L);
         });
+    }
+
+    /** Vrai si c'est bien la connexion en cours : un joueur reparti puis revenu pendant une attente a un autre objet. */
+    static boolean present(org.bukkit.entity.Player p) {
+        return Bukkit.getPlayer(p.getUniqueId()) == p;
     }
 
     @EventHandler
@@ -372,8 +380,7 @@ public final class SHMoney extends JavaPlugin implements Listener {
             fichier = "menus.yml";
             YamlConfiguration m = lire("menus.yml");
             fichier = "sources.yml";
-            Sources s = Sources.lire(charger("sources.yml", Sources.CONTENUS));
-            s.verifierIcones();
+            Sources s = lireSources();
             reglages = r;
             textes = t;
             sources = s;
@@ -388,6 +395,31 @@ public final class SHMoney extends JavaPlugin implements Listener {
             int ligne = message.indexOf('\n');
             textes.envoyer(sender, "admin.reload-erreur", "fichier", fichier, "erreur", ligne < 0 ? message : message.substring(0, ligne));
         }
+    }
+
+    private Sources lireSources() {
+        Sources s = Sources.lire(charger("sources.yml", Sources.CONTENUS));
+        s.verifierIcones();
+        return s;
+    }
+
+    /**
+     * Au démarrage, un fichier mal écrit ne ferme pas /money pour la journée : celui du jar sert en attendant et la console
+     * dit lequel corriger. Le fichier du serveur n'est pas touché.
+     */
+    private <T> T ouDuJar(String nom, Supplier<T> duServeur, Function<YamlConfiguration, T> duJar) {
+        try {
+            return duServeur.get();
+        } catch (RuntimeException e) {
+            getLogger().severe(e.getMessage() + " Le fichier livré avec le plugin sert en attendant : corrigez, puis /shmoney reload.");
+        }
+        YamlConfiguration y = new YamlConfiguration();
+        try (InputStream in = Objects.requireNonNull(getResource(nom), nom)) {
+            y.loadFromString(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        } catch (IOException | InvalidConfigurationException e) {
+            throw new IllegalStateException(nom + " du jar illisible", e);
+        }
+        return duJar.apply(y);
     }
 
     private YamlConfiguration lire(String nom) {
