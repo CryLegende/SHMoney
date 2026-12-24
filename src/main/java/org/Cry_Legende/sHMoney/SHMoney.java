@@ -1,6 +1,8 @@
 package org.Cry_Legende.sHMoney;
 
 import net.milkbowl.vault.economy.Economy;
+import org.Cry_Legende.socle.DialogBlindness;
+import org.Cry_Legende.socle.FichierConfig;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
