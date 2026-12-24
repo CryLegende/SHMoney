@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * L'envoi d'argent. Un /pay tapé avec « 50k », « 1,5M » ou « 50.000.000 » part avec le montant en chiffres ; au-dessus du
@@ -187,7 +188,7 @@ final class Envoi implements Listener {
         Textes t = plugin.textes();
         Reglages r = plugin.reglages();
         OfflinePlayer vise = Commandes.trouver(p, tape);
-        String cible = vise == null ? tape : vise.getName();
+        String cible = destinataire(tape, vise == null ? null : vise.getName(), plugin.economie()::hasAccount);
         Component bouton = t.chat(t.texte("envoi.bouton-confirmer"))
                 .clickEvent(ClickEvent.callback(a -> {
                     if (a instanceof Player q && q.getUniqueId().equals(p.getUniqueId()) && q.isOnline()) {
@@ -198,6 +199,14 @@ final class Envoi implements Listener {
         String commande = "/" + label + " " + cible + " " + Montants.brut(montant) + (mot.isEmpty() ? "" : " " + mot) + " " + r.motConfirmer;
         p.sendMessage(Textes.poser(texte, "commande", commande).append(Component.space()).append(bouton));
         r.sonClic.jouer(p);
+    }
+
+    /**
+     * Le pseudo que le /pay confirmé paiera. Un début de pseudo devient le pseudo entier trouvé ; un pseudo qu'EssentialsX connaît
+     * reste lui-même : le serveur oublie un joueur absent depuis longtemps, et « Max » deviendrait « Maxime », qui est connecté.
+     */
+    static String destinataire(String tape, String trouve, Predicate<String> connu) {
+        return trouve == null || !trouve.equalsIgnoreCase(tape) && connu.test(tape) ? tape : trouve;
     }
 
     void refuser(Player p, String cle, String... remplacements) {

@@ -27,6 +27,15 @@ class CommandesTest {
         assertNull(parDebut("zoe", "", "Max"));
     }
 
+    /** « /pay Max 2000000 » : Max est absent depuis longtemps, Maxime est connecté. C'est Max qui est payé, comme l'a écrit le joueur. */
+    @Test
+    void laConfirmationNeRemplaceJamaisUnPseudoEntier() {
+        assertEquals("Max", Envoi.destinataire("Max", "Maxime", n -> true));
+        assertEquals("Maxime", Envoi.destinataire("Max", "Maxime", n -> false), "un début de pseudo");
+        assertEquals("Max", Envoi.destinataire("max", "Max", n -> true), "le pseudo avec ses majuscules");
+        assertEquals("Zoe", Envoi.destinataire("Zoe", null, n -> false));
+    }
+
     /** Une commande tapée avec un paramètre entre crochets, gardée au journal : du texte pour le staff, pas un bouton. */
     @Test
     void laCommandeDUnJoueurNEstJamaisCliquableDansLeJournal() {
