@@ -86,10 +86,10 @@ final class Menus implements Listener {
         }
     }
 
-    /** Valeurs d'un remplissage : {cle} -> texte, conditions [si:cle], et le petit mot de {mot}, montré tel quel. */
-    private record Valeurs(Map<String, String> textes, Map<String, Boolean> conditions, String mot) {
+    /** Valeurs d'un remplissage : {cle} -> texte, conditions [si:cle], et ce qu'un joueur a écrit ({mot}, {detail}), montré tel quel. */
+    private record Valeurs(Map<String, String> textes, Map<String, Boolean> conditions, Map<String, String> ecrits) {
         static Valeurs vide() {
-            return new Valeurs(new HashMap<>(), new HashMap<>(), "");
+            return new Valeurs(new HashMap<>(), new HashMap<>(), new HashMap<>());
         }
     }
 
@@ -329,12 +329,13 @@ final class Menus implements Listener {
             Sources.Source src = sources.get(x.source());
             boolean entree = x.montant() > 0;
             Valeurs v = valeursLigne(x, src);
-            String detail = x.detail();
-            if (!detail.isEmpty() && src.id().equals(sources.envoi)) {
-                detail = t.texte(entree ? "historique.recu-de" : "historique.envoye-a", "joueur", detail);
+            if (src.id().equals(sources.envoi) && !x.detail().isEmpty()) {
+                v.textes().put("detail", t.texte(entree ? "historique.recu-de" : "historique.envoye-a", "joueur", x.detail()));
+            } else {
+                // une commande tapée ou le titre d'un menu : ni couleur ni placeholder
+                v.ecrits().put("detail", x.detail());
             }
-            v.textes().put("detail", detail);
-            v.conditions().put("detail", !detail.isEmpty());
+            v.conditions().put("detail", !x.detail().isEmpty());
             v.conditions().put("mot", !x.mot().isEmpty());
             v.conditions().put("objets", x.detaillee());
             v.conditions().put("sans-objets", !x.detaillee() && sources.sourceAvecDetails(x.source()));
@@ -385,7 +386,8 @@ final class Menus implements Listener {
 
     /** Ce que disent les deux côtés d'une ligne du journal : son montant, sa source, quand, en combien de fois. */
     private Valeurs valeursLigne(Base.LigneLue x, Sources.Source src) {
-        Valeurs v = new Valeurs(new HashMap<>(), new HashMap<>(), x.mot());
+        Valeurs v = Valeurs.vide();
+        v.ecrits().put("mot", x.mot());
         v.textes().put("montant", Montants.nombre(Math.abs(x.montant())));
         v.textes().put("source", src.nom());
         v.textes().put("nombre", String.valueOf(x.nombre()));
@@ -915,12 +917,10 @@ final class Menus implements Listener {
         return icone == null ? it : it.withType(icone.getType());
     }
 
-    /** Une description prête : {mot} y est posé en dernier, tel que le joueur l'a écrit. */
+    /** Une description prête : ce qu'un joueur a écrit y est posé en dernier, tel quel. */
     private List<Component> description(Player p, List<String> brutes, Valeurs v) {
         List<Component> l = Textes.objets(lignes(p, brutes, v));
-        if (!v.mot().isEmpty()) {
-            l.replaceAll(c -> Textes.poser(c, "mot", v.mot()));
-        }
+        v.ecrits().forEach((cle, texte) -> l.replaceAll(c -> Textes.poser(c, cle, texte)));
         return l;
     }
 

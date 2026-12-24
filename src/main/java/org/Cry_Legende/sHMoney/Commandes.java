@@ -175,12 +175,13 @@ final class Commandes implements CommandExecutor, TabCompleter {
                                 "quand", t.quand(l.fin(), plugin.reglages().fuseau),
                                 "montant", Montants.nombre(Math.abs(l.montant())),
                                 "source", sources.get(l.source()).nom(),
-                                "detail", (l.detail().isEmpty() ? "" : t.texte("admin.journal-detail", "detail", l.detail()))
+                                "detail", (l.detail().isEmpty() ? "" : t.texte("admin.journal-detail"))
                                         + (l.mot().isEmpty() ? "" : t.texte("admin.journal-mot")),
                                 "nombre", l.nombre() > 1 ? t.texte("admin.journal-nombre", "nombre", String.valueOf(l.nombre())) : "",
                                 "solde", Montants.nombre(l.solde()));
                         if (!ligne.isEmpty()) {
-                            s.sendMessage(Textes.poser(t.chat(ligne), "mot", l.mot()));
+                            // la commande et le petit mot sont ceux du joueur : posés tels quels, jamais cliquables
+                            s.sendMessage(Textes.poser(Textes.poser(t.chat(ligne), "detail", l.detail()), "mot", l.mot()));
                         }
                     }
                     for (Map.Entry<String, Base.Totaux> e2 : i.totaux().entrySet()) {
