@@ -26,7 +26,7 @@
     <build>
         <defaultGoal>clean package</defaultGoal>
         <!-- Même nom de fichier sur le serveur d'une version à l'autre -->
-        <finalName>SHMoney-1.0</finalName>
+        <finalName>SHMoney-${project.version}</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
